@@ -1,0 +1,2245 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="QGR Terminal — open-source institutional equity research workbench: forensic accounting, Altman Z-Score, Beneish M-Score, WACC & DCF, Monte Carlo, comparable companies, credit analysis, and an automated model audit. Runs entirely in your browser.">
+<meta name="theme-color" content="#002d72">
+<meta property="og:title" content="QGR Terminal — Institutional Equity Research">
+<meta property="og:description" content="Single-file equity research workbench: forensic accounting, DCF, Monte Carlo, peer comps, credit & model audit. Built with vanilla HTML/CSS/JS.">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23002d72'/%3E%3Ctext x='32' y='45' font-family='Arial,sans-serif' font-size='36' font-weight='800' fill='white' text-anchor='middle'%3EQ%3C/text%3E%3C/svg%3E">
+<title>QGR Terminal — Institutional Equity Research</title>
+<script>
+(function(){
+  // Non-blocking Chart.js loader: the app must stay usable even if every CDN is unreachable.
+  var srcs = ['https://cdn.jsdelivr.net/npm/chart.js@4', 'https://unpkg.com/chart.js@4/dist/chart.umd.js'];
+  function load(i) {
+    if (i >= srcs.length) return;
+    var s = document.createElement('script');
+    s.src = srcs[i]; s.async = true;
+    s.onload = function() { if (typeof window.run === 'function') { try { window.run(); } catch (e) {} } };
+    s.onerror = function() { load(i + 1); };
+    document.head.appendChild(s);
+  }
+  load(0);
+})();
+</script>
+<style>
+  :root { --bg:#fff; --surface:#f8fafc; --border:#cbd5e1; --text-main:#0f172a; --text-muted:#475569; --primary:#002d72; --primary-light:#eff6ff; --green:#047857; --red:#b91c1c; --amber:#b45309; --font-ui:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif; --font-mono:'Courier New',Courier,monospace; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { background:var(--bg); color:var(--text-main); font-family:var(--font-ui); font-size:12px; line-height:1.45; overflow-x:hidden; }
+  header { background:var(--primary); color:white; border-bottom:2px solid #001a45; padding:8px 16px; display:flex; justify-content:space-between; align-items:center; position:sticky; top:0; z-index:100; height:44px; }
+  .logo { font-size:15px; font-weight:800; letter-spacing:1px; }
+  .menu-btn { background:none; border:none; color:white; font-size:22px; cursor:pointer; padding:0 8px; }
+  .settings-overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.5); z-index:90; }
+  .settings-overlay.active { display:block; }
+  .settings-dropdown { display:none; position:absolute; top:50px; right:16px; background:var(--bg); border:1px solid var(--border); box-shadow:0 4px 12px rgba(0,0,0,0.15); width:280px; z-index:1000; padding:14px; max-height:calc(100vh - 60px); overflow-y:auto; }
+  .settings-dropdown.active { display:block; }
+  .setting-group { margin-bottom:10px; }
+  .setting-group label { display:block; font-size:9px; font-weight:700; color:var(--text-muted); text-transform:uppercase; margin-bottom:3px; }
+  .setting-group input, .setting-group select { width:100%; padding:6px; border:1px solid var(--border); font-size:11px; background:white; }
+  .mode-toggle { display:flex; background:var(--surface); border:1px solid var(--border); }
+  .mode-btn { flex:1; padding:4px; font-size:10px; font-weight:600; cursor:pointer; text-transform:uppercase; color:var(--text-muted); background:transparent; border:none; }
+  .mode-btn.active { background:var(--primary); color:white; }
+  .btn-export-sm { width:100%; padding:6px; margin-top:4px; background:white; color:var(--primary); border:1px solid var(--primary); font-size:10px; font-weight:bold; cursor:pointer; text-transform:uppercase; }
+  .tabs-container { background:var(--surface); border-bottom:1px solid var(--border); display:flex; overflow-x:auto; scrollbar-width:none; }
+  .tabs-container::-webkit-scrollbar { display:none; }
+  .tab { padding:10px 12px; cursor:pointer; color:var(--text-muted); font-size:10px; font-weight:700; text-transform:uppercase; white-space:nowrap; border-bottom:2px solid transparent; }
+  .tab.active { color:var(--primary); border-bottom-color:var(--primary); background:var(--primary-light); }
+  .container { display:flex; flex-direction:column; padding:12px; gap:12px; max-width:1400px; margin:0 auto; }
+  @media (min-width:900px) { .container { flex-direction:row; align-items:flex-start; } }
+  .input-panel { background:var(--surface); border:1px solid var(--border); width:100%; }
+  @media (min-width:900px) { .input-panel { width:300px; position:sticky; top:55px; max-height:calc(100vh - 65px); overflow-y:auto; } }
+  .input-header { padding:8px 12px; display:flex; justify-content:space-between; align-items:center; cursor:pointer; font-weight:700; border-bottom:1px solid var(--border); font-size:11px; text-transform:uppercase; }
+  .input-body { padding:10px; display:block; }
+  .input-group { margin-bottom:12px; }
+  .input-group-title { font-size:9px; font-weight:700; color:var(--primary); text-transform:uppercase; margin-bottom:6px; border-bottom:1px solid var(--border); padding-bottom:2px; }
+  .row-input { display:flex; justify-content:space-between; align-items:center; margin-bottom:4px; }
+  .row-input label { font-size:10px; color:var(--text-muted); flex:1; }
+  .row-input input { width:100px; padding:3px 5px; border:1px solid var(--border); font-family:var(--font-mono); font-size:11px; text-align:right; background:white; }
+  .results-area { flex:1; width:100%; min-width:0; }
+  .page { display:none; } .page.active { display:block; }
+  .card { background:var(--bg); border:1px solid var(--border); margin-bottom:12px; }
+  .card-title { font-size:11px; font-weight:700; padding:8px 12px; border-bottom:1px solid var(--border); background:var(--surface); text-transform:uppercase; display:flex; justify-content:space-between; align-items:center; }
+  .table-responsive { overflow-x:auto; width:100%; }
+  table { width:100%; border-collapse:collapse; font-size:11px; min-width:500px; }
+  th, td { padding:6px 8px; text-align:right; border-bottom:1px solid var(--border); }
+  th { background:#e2e8f0; color:var(--text-main); font-weight:700; font-size:9px; text-transform:uppercase; text-align:center; }
+  th:first-child, td:first-child { text-align:left; }
+  td.num { font-family:var(--font-mono); font-weight:600; white-space:nowrap; }
+  .table-input { width:64px; padding:2px 4px; text-align:right; font-family:var(--font-mono); border:1px solid var(--border); font-size:10px; background:white; }
+  .table-textarea { width:100%; padding:6px; border:1px solid var(--border); font-family:var(--font-mono); font-size:10px; background:white; }
+  .val-pos { color:var(--green); } .val-neg { color:var(--red); } .val-warn { color:var(--amber); } .val-neutral { color:var(--text-main); }
+  .alert { padding:8px 12px; border-radius:2px; margin-bottom:12px; font-weight:600; font-size:11px; }
+  .alert-danger { background:#fef2f2; color:var(--red); border:1px solid #fecaca; }
+  .alert-success { background:#ecfdf5; color:var(--green); border:1px solid #a7f3d0; }
+  .alert-warn { background:#fffbeb; color:var(--amber); border:1px solid #fde68a; }
+  .analyst-box { border:1px solid var(--border); border-left:4px solid var(--primary); padding:14px 16px; margin-bottom:12px; background:var(--bg); }
+  .analyst-title { font-weight:700; color:var(--primary); margin-bottom:8px; font-size:11px; text-transform:uppercase; border-bottom:1px solid var(--border); padding-bottom:5px; letter-spacing:0.5px; }
+  .analyst-text { font-size:11.5px; color:var(--text-main); line-height:1.6; text-align:justify; }
+  .analyst-text p { margin-bottom:10px; } .analyst-text p:last-child { margin-bottom:0; }
+  .analyst-text b { color:var(--primary); }
+  .inline-rating { display:inline-block; padding:2px 6px; font-weight:800; font-size:10px; border:1px solid currentColor; margin-right:6px; text-transform:uppercase; }
+  .rating-green { color:var(--green); background:#ecfdf5; }
+  .rating-amber { color:var(--amber); background:#fffbeb; }
+  .rating-red { color:var(--red); background:#fef2f2; }
+  .kpi-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:8px; margin-bottom:12px; }
+  @media (min-width:600px) { .kpi-grid { grid-template-columns:repeat(4,1fr); } }
+  .kpi-card { border:1px solid var(--border); padding:8px; background:var(--surface); }
+  .kpi-label { font-size:9px; color:var(--text-muted); font-weight:600; margin-bottom:2px; text-transform:uppercase; }
+  .kpi-val { font-size:14px; font-weight:700; font-family:var(--font-mono); }
+  .chart-container { position:relative; height:220px; width:100%; padding:12px; }
+  .btn-primary { background:var(--primary); color:white; border:none; padding:5px 10px; font-weight:600; cursor:pointer; font-size:10px; text-transform:uppercase; }
+  .score-box { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; margin-bottom:12px; }
+  @media (min-width:700px) { .score-box { grid-template-columns:repeat(4,1fr); } }
+  .score-card { border:1px solid var(--border); padding:10px; text-align:center; background:var(--surface); }
+  .score-value { font-size:22px; font-weight:800; font-family:var(--font-mono); margin:5px 0; }
+  .score-label { font-size:9px; text-transform:uppercase; color:var(--text-muted); font-weight:700; }
+  .score-sub { font-size:9px; color:var(--text-muted); margin-top:2px; }
+  .subsection-divider { border-top:2px solid var(--primary); margin:16px 0 8px; padding-top:8px; font-size:11px; font-weight:800; color:var(--primary); text-transform:uppercase; letter-spacing:0.8px; }
+  .hint { font-size:9px; color:var(--text-muted); margin-top:2px; font-style:italic; }
+  .hidden { display:none !important; }
+  .audit-item { display:flex; padding:8px 12px; border-bottom:1px solid var(--border); font-size:11px; align-items:flex-start; gap:8px; }
+  .app-footer { max-width:1400px; margin:0 auto; padding:14px 16px 28px; color:var(--text-muted); font-size:10px; border-top:1px solid var(--border); line-height:1.6; }
+  @media print { .app-footer { display:none !important; } }
+  .audit-item:last-child { border-bottom:none; }
+  .audit-badge { display:inline-block; padding:2px 6px; border-radius:2px; font-weight:700; font-size:9px; text-transform:uppercase; min-width:56px; text-align:center; flex-shrink:0; }
+  .audit-badge.red { background:#fef2f2; color:var(--red); border:1px solid #fecaca; }
+  .audit-badge.yellow { background:#fffbeb; color:var(--amber); border:1px solid #fde68a; }
+  .audit-badge.green { background:#ecfdf5; color:var(--green); border:1px solid #a7f3d0; }
+  .audit-badge.info { background:var(--primary-light); color:var(--primary); border:1px solid var(--primary); }
+  @media print {
+    header, .tabs-container, .input-panel, .btn-primary, .settings-dropdown, .settings-overlay { display:none !important; }
+    .container { display:block; padding:0; max-width:100%; }
+    .page { display:block !important; page-break-after:always; margin-bottom:20px; }
+    .card { border:1px solid black; page-break-inside:avoid; margin-bottom:10px; }
+    .analyst-box { border:1px solid black; border-left:4px solid black; page-break-inside:avoid; }
+  }
+</style>
+</head>
+<body>
+<div class="settings-overlay" id="settingsOverlay" onclick="toggleSettings()" aria-hidden="true"></div>
+<header>
+  <div class="logo">QGR TERMINAL</div>
+  <button class="menu-btn" type="button" aria-label="Open settings menu" onclick="toggleSettings()">⋮</button>
+  <div class="settings-dropdown" id="settingsDropdown">
+    <div class="setting-group"><label>Company Name</label><input type="text" id="companyName" value="PT EXAMPLE Tbk" oninput="runSoon()"></div>
+    <div class="setting-group"><label>Industry Sector</label><select id="industrySelect" onchange="onIndustryChange()">
+      <option value="general">General</option><option value="tech">Technology</option><option value="mining">Mining / Energy</option>
+      <option value="retail">Retail / Consumer</option><option value="manufacturing">Manufacturing</option><option value="property">Real Estate</option>
+      <option value="banking">Banking</option><option value="fmcg">FMCG</option><option value="infra">Infrastructure</option>
+      <option value="health">Healthcare</option><option value="telecom">Telecom</option><option value="agri">Agriculture</option>
+    </select></div>
+    <div class="setting-group"><label>Entity Mode</label>
+      <div class="mode-toggle">
+        <button class="mode-btn active" id="btn-public" onclick="setMode('public', true)">Public (Tbk)</button>
+        <button class="mode-btn" id="btn-private" onclick="setMode('private', true)">Private</button>
+      </div>
+    </div>
+    <div class="setting-group" style="margin-top:12px; border-top:1px solid var(--border); padding-top:8px;">
+      <label>Export Report</label>
+      <button class="btn-export-sm" onclick="window.print()">🖨️ Save PDF</button>
+      <button class="btn-export-sm" onclick="exportToWord()">📄 Download Word</button>
+      <button class="btn-export-sm" onclick="resetAll()">↺ Reset All Data</button>
+    </div>
+  </div>
+</header>
+
+<div class="tabs-container">
+  <div class="tab active" data-page="overview">SUMMARY</div>
+  <div class="tab" data-page="quant">QUANT</div>
+  <div class="tab" data-page="forensic">FORENSIC</div>
+  <div class="tab" data-page="comps">COMPS</div>
+  <div class="tab" data-page="historical">HISTORICAL</div>
+  <div class="tab" data-page="ratios">RATIOS</div>
+  <div class="tab" data-page="credit">CREDIT</div>
+  <div class="tab" data-page="valuation">VALUATION</div>
+  <div class="tab" data-page="dcf">DCF</div>
+  <div class="tab" data-page="mc">MONTE CARLO</div>
+  <div class="tab" data-page="audit">MODEL AUDIT</div>
+</div>
+
+<div class="container" id="report-container">
+  <div class="input-panel">
+    <div class="input-header" onclick="toggleInput()"><span>⚙️ Financial Inputs</span><span id="toggleIcon" style="font-size:9px;">▼</span></div>
+    <div class="input-body" id="inputBody">
+      <div class="input-group"><div class="input-group-title">Income Statement</div>
+        <div class="row-input"><label>Revenue</label><input type="number" id="in_revenue" value="1000000" oninput="runSoon()"></div>
+        <div class="row-input"><label>COGS</label><input type="number" id="in_cogs" value="600000" oninput="runSoon()"></div>
+        <div class="row-input"><label>Operating Exp</label><input type="number" id="in_opex" value="200000" oninput="runSoon()"></div>
+        <div class="row-input"><label>Depreciation</label><input type="number" id="in_da" value="50000" oninput="runSoon()"></div>
+        <div class="row-input"><label>Interest Exp</label><input type="number" id="in_interest" value="20000" oninput="runSoon()"></div>
+        <div class="row-input"><label>Tax Rate (%)</label><input type="number" id="in_tax" value="25" oninput="runSoon()"></div>
+        <div class="row-input"><label>SG&A (subset)</label><input type="number" id="in_sga" value="150000" oninput="runSoon()"></div>
+        <div class="row-input"><label>PP&E (Gross)</label><input type="number" id="in_ppe" value="800000" oninput="runSoon()"></div>
+      </div>
+      <div class="input-group"><div class="input-group-title">Balance Sheet</div>
+        <div class="row-input"><label>Cash</label><input type="number" id="in_cash" value="100000" oninput="runSoon()"></div>
+        <div class="row-input"><label>Receivables</label><input type="number" id="in_ar" value="150000" oninput="runSoon()"></div>
+        <div class="row-input"><label>Inventory</label><input type="number" id="in_inv" value="120000" oninput="runSoon()"></div>
+        <div class="row-input"><label>Other Current Assets</label><input type="number" id="in_oca" value="30000" oninput="runSoon()"></div>
+        <div class="row-input"><label>Total Assets</label><input type="number" id="in_ta" value="1500000" oninput="runSoon()"></div>
+        <div class="row-input"><label>Curr Liab</label><input type="number" id="in_cl" value="300000" oninput="runSoon()"></div>
+        <div class="row-input"><label>Payables</label><input type="number" id="in_ap" value="150000" oninput="runSoon()"></div>
+        <div class="row-input"><label>Total Debt</label><input type="number" id="in_debt" value="400000" oninput="runSoon()"></div>
+        <div class="row-input"><label>Total Liabilities</label><input type="number" id="in_totalliab" value="0" placeholder="auto" oninput="runSoon()"></div>
+        <div class="row-input"><label>Total Equity</label><input type="number" id="in_eq" value="800000" oninput="runSoon()"></div>
+        <div class="row-input"><label>Retained Earnings</label><input type="number" id="in_re" value="0" placeholder="auto" oninput="runSoon()"></div>
+      </div>
+      <div class="input-group"><div class="input-group-title">Prior Year (CFO Proxy)</div>
+        <div class="row-input"><label>Prior NWC</label><input type="number" id="in_priorwc" value="0" placeholder="AR+Inv−AP prev" oninput="runSoon()"></div>
+        <div class="hint">Enter prior AR + Inv − AP. If 0: ΔNWC assumed zero.</div>
+      </div>
+      <div class="input-group" id="market-data-section"><div class="input-group-title">Market Data (Public)</div>
+        <div class="row-input"><label>Share Price</label><input type="number" id="in_price" value="12" oninput="runSoon()"></div>
+        <div class="row-input"><label>Shares Out</label><input type="number" id="in_shares" value="100000" oninput="runSoon()"></div>
+        <div class="row-input"><label>Beta</label><input type="number" id="in_beta" value="1.2" step="0.1" oninput="runSoon()"></div>
+        <div class="row-input"><label>Equity Vol (σE, %)</label><input type="number" id="in_equityvol" value="35" oninput="runSoon()"></div>
+      </div>
+      <div class="input-group hidden" id="private-data-section"><div class="input-group-title">Private Data</div>
+        <div class="row-input"><label>Illiquidity Disc (%)</label><input type="number" id="in_illiq" value="25" oninput="runSoon()"></div>
+        <div class="row-input"><label>Equity Vol (σE, %)</label><input type="number" id="in_equityvol_p" value="35" oninput="runSoon()"></div>
+      </div>
+      <div class="input-group"><div class="input-group-title">Historical Data (5Y CSV)</div>
+        <textarea id="in_historical" class="table-textarea" rows="6" oninput="runSoon()" placeholder="Year,Revenue,EBITDA,NetIncome,TotalAssets,Equity,Debt">Year,Revenue,EBITDA,NetIncome,TotalAssets,Equity,Debt
+2019,800000,160000,78000,1200000,650000,350000
+2020,850000,170000,83000,1250000,700000,380000
+2021,900000,175000,86000,1300000,750000,390000
+2022,950000,185000,92000,1400000,780000,395000</textarea>
+        <div class="hint">CSV: Year,Revenue,EBITDA,NetIncome,TotalAssets,Equity,Debt</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="results-area">
+    <!-- 1. SUMMARY -->
+    <div class="page active" id="page-overview">
+      <div id="bsWarning"></div>
+      <div class="kpi-grid" id="kpiBox"></div>
+      <div class="card"><div class="card-title">Financial Health Profile (6 Categories)</div><div class="chart-container"><canvas id="radarChart"></canvas></div></div>
+      <div class="analyst-box"><div class="analyst-title">Executive Summary & Investment Thesis</div><div class="analyst-text" id="aiText"></div></div>
+    </div>
+
+    <!-- 2. QUANT -->
+    <div class="page" id="page-quant">
+      <div class="score-box" id="scoreBox"></div>
+      <div class="card"><div class="card-title">Forensic & Quality Matrix</div><div class="table-responsive"><table id="tbl-quant-summary"></table></div></div>
+      <div class="card"><div class="card-title">Altman Z-Score Breakdown</div><div class="table-responsive"><table id="tbl-altman"></table></div></div>
+      <div class="card"><div class="card-title">Fundamental Quality Checklist (Piotroski-inspired)</div><div class="table-responsive"><table id="tbl-piotroski"></table></div></div>
+      <div class="card"><div class="card-title">DuPont 5-Step Decomposition</div><div class="table-responsive"><table id="tbl-dupont"></table></div></div>
+      <div class="analyst-box"><div class="analyst-title">Quantitative & Forensic Commentary</div><div class="analyst-text" id="ai-quant"></div></div>
+    </div>
+
+    <!-- 3. FORENSIC -->
+    <div class="page" id="page-forensic">
+      <div class="kpi-grid" id="forensicKPI"></div>
+      <div class="card"><div class="card-title">Beneish M-Score (8-Variable Model)</div><div class="table-responsive"><table id="tbl-beneish"></table></div></div>
+      <div class="card"><div class="card-title">Prior Year Data (Required for Beneish)</div>
+        <div class="table-responsive"><table>
+          <tr><th>Prior Year Input</th><th>Value</th><th>Notes</th></tr>
+          <tr><td>Prior Revenue</td><td><input type="number" class="table-input" id="b_prior_rev" value="900000" oninput="runSoon()"></td><td>Year-1 revenue</td></tr>
+          <tr><td>Prior COGS</td><td><input type="number" class="table-input" id="b_prior_cogs" value="560000" oninput="runSoon()"></td><td>Year-1 COGS</td></tr>
+          <tr><td>Prior AR</td><td><input type="number" class="table-input" id="b_prior_ar" value="130000" oninput="runSoon()"></td><td>Year-1 receivables</td></tr>
+          <tr><td>Prior D&A</td><td><input type="number" class="table-input" id="b_prior_da" value="45000" oninput="runSoon()"></td><td>Year-1 D&A</td></tr>
+          <tr><td>Prior SG&A</td><td><input type="number" class="table-input" id="b_prior_sga" value="135000" oninput="runSoon()"></td><td>Year-1 SG&A</td></tr>
+          <tr><td>Prior Current Assets</td><td><input type="number" class="table-input" id="b_prior_ca" value="380000" oninput="runSoon()"></td><td>Year-1 CA</td></tr>
+          <tr><td>Prior Total Assets</td><td><input type="number" class="table-input" id="b_prior_ta" value="1400000" oninput="runSoon()"></td><td>Year-1 TA</td></tr>
+          <tr><td>Prior Debt</td><td><input type="number" class="table-input" id="b_prior_debt" value="380000" oninput="runSoon()"></td><td>Year-1 debt</td></tr>
+          <tr><td>Prior PP&E</td><td><input type="number" class="table-input" id="b_prior_ppe" value="750000" oninput="runSoon()"></td><td>Year-1 PP&E</td></tr>
+          <tr><td>Current CFO</td><td><input type="number" class="table-input" id="b_cfo" value="147500" oninput="runSoon()"></td><td>Current CFO (auto if 0)</td></tr>
+        </table></div>
+      </div>
+      <div class="analyst-box"><div class="analyst-title">Forensic Earnings Quality Commentary</div><div class="analyst-text" id="ai-forensic"></div></div>
+    </div>
+
+    <!-- 4. COMPS -->
+    <div class="page" id="page-comps">
+      <div class="card">
+        <div class="card-title"><span>Comparable Companies Matrix</span><button class="btn-primary" onclick="resetPeersClick()">↺ Reset</button></div>
+        <div class="table-responsive"><table id="tbl-comps-table">
+          <thead id="tbl-comps-head"></thead>
+          <tbody id="tbl-comps-inputs"></tbody>
+          <tbody id="tbl-comps-summary"></tbody>
+          <tbody id="tbl-comps-stats"></tbody>
+        </table></div>
+      </div>
+      <div class="card"><div class="card-title">Peer Regression — EV/EBITDA vs ROE</div><div class="table-responsive"><table id="tbl-comps-regression"></table></div></div>
+      <div class="card"><div class="card-title">Implied Valuation from Peer Median (EV/EBITDA)</div><div class="table-responsive"><table id="tbl-comps-implied"></table></div></div>
+      <div class="analyst-box"><div class="analyst-title">Relative Valuation vs Peers</div><div class="analyst-text" id="ai-comps"></div></div>
+    </div>
+
+    <!-- 5. HISTORICAL -->
+    <div class="page" id="page-historical">
+      <div class="kpi-grid" id="histKPI"></div>
+      <div class="card"><div class="card-title">Multi-Year Financial Trend</div><div class="chart-container" style="height:280px;"><canvas id="histChart"></canvas></div></div>
+      <div class="card"><div class="card-title">CAGR & Growth Analysis</div><div class="table-responsive"><table id="tbl-hist-cagr"></table></div></div>
+      <div class="card"><div class="card-title">Common-Size Analysis (% of Revenue)</div><div class="table-responsive"><table id="tbl-hist-cs"></table></div></div>
+      <div class="card"><div class="card-title">ROIC Trajectory vs WACC</div><div class="table-responsive"><table id="tbl-hist-roic"></table></div></div>
+      <div class="analyst-box"><div class="analyst-title">Historical Trend & Compounding Analysis</div><div class="analyst-text" id="ai-historical"></div></div>
+    </div>
+
+    <!-- 6. RATIOS -->
+    <div class="page" id="page-ratios">
+      <div class="subsection-divider">A. Profitability</div>
+      <div class="card"><div class="table-responsive"><table><thead><tr><th>Metric</th><th>Result</th><th>Benchmark</th><th>Description</th></tr></thead><tbody id="tbl-profitability"></tbody></table></div></div>
+      <div class="analyst-box"><div class="analyst-title">Profitability Analysis</div><div class="analyst-text" id="ai-profitability"></div></div>
+
+      <div class="subsection-divider">B. Liquidity</div>
+      <div class="card"><div class="table-responsive"><table><thead><tr><th>Metric</th><th>Result</th><th>Benchmark</th><th>Description</th></tr></thead><tbody id="tbl-liquidity"></tbody></table></div></div>
+      <div class="analyst-box"><div class="analyst-title">Liquidity Analysis</div><div class="analyst-text" id="ai-liquidity"></div></div>
+
+      <div class="subsection-divider">C. Leverage</div>
+      <div class="card"><div class="table-responsive"><table><thead><tr><th>Metric</th><th>Result</th><th>Benchmark</th><th>Description</th></tr></thead><tbody id="tbl-leverage"></tbody></table></div></div>
+      <div class="analyst-box"><div class="analyst-title">Leverage Analysis</div><div class="analyst-text" id="ai-leverage"></div></div>
+
+      <div class="subsection-divider">D. Efficiency</div>
+      <div class="card"><div class="table-responsive"><table><thead><tr><th>Metric</th><th>Result</th><th>Benchmark</th><th>Description</th></tr></thead><tbody id="tbl-efficiency"></tbody></table></div></div>
+      <div class="analyst-box"><div class="analyst-title">Efficiency Analysis</div><div class="analyst-text" id="ai-efficiency"></div></div>
+
+      <div class="subsection-divider">E. Operating & Financial Leverage + Breakeven</div>
+      <div class="card"><div class="card-title">Breakeven Assumptions</div>
+        <div class="table-responsive"><table>
+          <tr><th>Assumption</th><th>Value</th><th>Notes</th></tr>
+          <tr><td>Variable Cost % of COGS</td><td><input type="number" class="table-input" id="be_var_cogs" value="80" oninput="runSoon()"></td><td>Typical 75-90%</td></tr>
+          <tr><td>Variable Cost % of Opex</td><td><input type="number" class="table-input" id="be_var_opex" value="40" oninput="runSoon()"></td><td>Typical 30-50%</td></tr>
+        </table></div>
+      </div>
+      <div class="card"><div class="table-responsive"><table id="tbl-leverage-deep"></table></div></div>
+      <div class="analyst-box"><div class="analyst-title">Leverage & Breakeven Analysis</div><div class="analyst-text" id="ai-leverage-deep"></div></div>
+    </div>
+
+    <!-- 7. CREDIT -->
+    <div class="page" id="page-credit">
+      <div class="kpi-grid" id="creditKPI"></div>
+      <div class="card"><div class="card-title">Credit Metrics & Rating Framework</div><div class="table-responsive"><table id="tbl-credit"></table></div></div>
+      <div class="card"><div class="card-title">Covenant Tests & Headroom</div>
+        <div class="table-responsive"><table><thead><tr><th>Covenant</th><th>Threshold</th><th>Actual</th><th>Status</th><th>Headroom</th></tr></thead><tbody id="tbl-covenant"></tbody>
+        </table></div>
+        <div style="padding:10px;">
+          <div class="row-input"><label>Max Net Debt/EBITDA Covenant (x)</label><input type="number" class="table-input" id="cov_nde" value="3.0" step="0.1" oninput="runSoon()"></div>
+          <div class="row-input"><label>Min Interest Coverage Covenant (x)</label><input type="number" class="table-input" id="cov_ic" value="3.0" step="0.1" oninput="runSoon()"></div>
+          <div class="row-input"><label>Max Debt/Capital Covenant (%)</label><input type="number" class="table-input" id="cov_dc" value="50" oninput="runSoon()"></div>
+        </div>
+      </div>
+      <div class="card"><div class="card-title">Merton Distance-to-Default Model</div><div class="table-responsive"><table id="tbl-merton"></table></div></div>
+      <div class="analyst-box"><div class="analyst-title">Credit & Distress Analysis Commentary</div><div class="analyst-text" id="ai-credit"></div></div>
+    </div>
+
+    <!-- 8. VALUATION (with consolidated summary) -->
+    <div class="page" id="page-valuation">
+      <div class="card"><div class="card-title">Valuation Multiples</div><div class="table-responsive"><table><thead><tr><th>Metric</th><th>Result</th><th>Benchmark</th><th>Description</th></tr></thead><tbody id="tbl-valuation"></tbody></table></div></div>
+      <div class="card"><div class="card-title">Enterprise Value Bridge</div><div class="table-responsive"><table><thead><tr><th>Component</th><th>Value</th><th>Notes</th></tr></thead><tbody id="tbl-ev"></tbody></table></div></div>
+
+      <div class="subsection-divider">Dividend Discount Model (Public)</div>
+      <div id="ddmSection">
+        <div class="card"><div class="card-title">DDM Assumptions</div>
+          <div class="table-responsive"><table>
+            <tr><th>Parameter</th><th>Value</th><th>Notes</th></tr>
+            <tr><td>Current Dividend (D0)</td><td><input type="number" class="table-input" id="ddm_d0" value="0.50" oninput="runSoon()"></td><td>Per share annual</td></tr>
+            <tr><td>Required Return (Ke, %)</td><td><input type="number" class="table-input" id="ddm_ke" value="13.1" step="0.1" oninput="runSoon()"></td><td>Same as Cost of Equity</td></tr>
+            <tr><td>High Growth Rate (g1, %)</td><td><input type="number" class="table-input" id="ddm_g1" value="8" step="0.5" oninput="runSoon()"></td><td>Years 1-N</td></tr>
+            <tr><td>High Growth Years (N)</td><td><input type="number" class="table-input" id="ddm_n" value="5" oninput="runSoon()"></td><td>Duration</td></tr>
+            <tr><td>Terminal Growth (g2, %)</td><td><input type="number" class="table-input" id="ddm_g2" value="3" step="0.5" oninput="runSoon()"></td><td>Long-term</td></tr>
+          </table></div>
+        </div>
+        <div class="card"><div class="table-responsive"><table id="tbl-ddm"></table></div></div>
+      </div>
+
+      <div class="subsection-divider">Precedent Transactions (M&A Comps)</div>
+      <div class="card"><div class="card-title">Transaction Multiples Input</div>
+        <textarea id="in_precedent" class="table-textarea" rows="5" oninput="runSoon()" placeholder="DealName,EV/EBITDA,EV/Revenue,Premium%
+Deal A - 2023,12.0,2.5,30
+Deal B - 2023,10.5,2.2,25
+Deal C - 2022,11.0,2.0,28"></textarea>
+        <div class="hint">CSV: DealName, EV/EBITDA, EV/Revenue, Control Premium %</div>
+      </div>
+      <div class="card"><div class="table-responsive"><table id="tbl-precedent"></table></div></div>
+
+      <div class="subsection-divider">Consolidated Valuation Summary (Triangulation)</div>
+      <div class="card">
+        <div class="card-title">Method Weights (Editable)</div>
+        <div class="table-responsive"><table>
+          <tr><th>Method</th><th>Weight (%)</th><th>Notes</th></tr>
+          <tr><td>DCF Base Case</td><td><input type="number" class="table-input" id="w_dcf" value="40" oninput="runSoon()"></td><td>Intrinsic cash flow model</td></tr>
+          <tr><td>Comps EV/EBITDA</td><td><input type="number" class="table-input" id="w_ev" value="20" oninput="runSoon()"></td><td>Peer median multiple</td></tr>
+          <tr><td>Comps P/E</td><td><input type="number" class="table-input" id="w_pe" value="15" oninput="runSoon()"></td><td>Public only</td></tr>
+          <tr><td>DDM Average</td><td><input type="number" class="table-input" id="w_ddm" value="15" oninput="runSoon()"></td><td>Dividend payers only</td></tr>
+          <tr><td>Precedent Transactions</td><td><input type="number" class="table-input" id="w_prec" value="10" oninput="runSoon()"></td><td>M&A deal multiples</td></tr>
+        </table></div>
+      </div>
+      <div class="card"><div class="table-responsive"><table id="tbl-valuation-summary"></table></div></div>
+      <div class="analyst-box"><div class="analyst-title">Valuation Triangulation Commentary</div><div class="analyst-text" id="ai-valuation"></div></div>
+    </div>
+
+    <!-- 9. DCF -->
+    <div class="page" id="page-dcf">
+      <div class="card"><div class="card-title"><span>WACC Builder</span><button class="btn-primary" onclick="applyWACC()">Apply</button></div>
+        <div class="table-responsive"><table>
+          <tr><th>Parameter</th><th>Value</th><th>Formula</th></tr>
+          <tr><td>Risk-Free Rate (%)</td><td><input type="number" class="table-input" id="wacc_rf" value="6.5" oninput="calcWACC()"></td><td>10-Yr Govt Yield</td></tr>
+          <tr><td>Beta (β)</td><td><input type="number" class="table-input" id="wacc_beta" value="1.2" oninput="calcWACC()"></td><td>Systematic Risk</td></tr>
+          <tr><td>Market Risk Premium (%)</td><td><input type="number" class="table-input" id="wacc_mrp" value="5.5" oninput="calcWACC()"></td><td>Market Return - rf</td></tr>
+          <tr><td>Country Risk Premium (%)</td><td><input type="number" class="table-input" id="wacc_crp" value="0" oninput="calcWACC()"></td><td>EM sovereign spread</td></tr>
+          <tr style="background:var(--surface)"><td><b>Cost of Equity (Ke)</b></td><td id="out_ke" class="num">-</td><td>rf + β×MRP + CRP</td></tr>
+          <tr><td>Cost of Debt (Pre-tax)</td><td id="out_kdpre" class="num">-</td><td>Interest / Debt</td></tr>
+          <tr><td>Cost of Debt (Post-tax)</td><td id="out_kdpost" class="num">-</td><td>Kd×(1−Tax)</td></tr>
+          <tr><td>Weight of Equity</td><td id="out_we" class="num">-</td><td>Eq / Total Cap</td></tr>
+          <tr><td>Weight of Debt</td><td id="out_wd" class="num">-</td><td>Debt / Total Cap</td></tr>
+          <tr style="font-weight:bold; background:var(--primary-light); color:var(--primary)"><td>WACC</td><td id="out_wacc" class="num">-</td><td>(We×Ke) + (Wd×Kd)</td></tr>
+        </table></div>
+      </div>
+      <div class="card"><div class="card-title">DCF Assumptions</div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; padding:12px;">
+          <div class="row-input"><label>Growth Y1 (%)</label><input type="number" id="d_g1" value="10" oninput="runSoon()"></div>
+          <div class="row-input"><label>Growth Y2 (%)</label><input type="number" id="d_g2" value="8" oninput="runSoon()"></div>
+          <div class="row-input"><label>Growth Y3 (%)</label><input type="number" id="d_g3" value="6" oninput="runSoon()"></div>
+          <div class="row-input"><label>Growth Y4 (%)</label><input type="number" id="d_g4" value="4" oninput="runSoon()"></div>
+          <div class="row-input"><label>Growth Y5 (%)</label><input type="number" id="d_g5" value="3" oninput="runSoon()"></div>
+          <div class="row-input"><label>Terminal Growth (%)</label><input type="number" id="d_tg" value="2.5" oninput="runSoon()"></div>
+          <div class="row-input" style="grid-column:1/-1; background:var(--primary-light); padding:6px;">
+            <label style="color:var(--primary); font-weight:bold;">WACC Used (%)</label>
+            <input type="number" id="d_wacc" style="font-weight:bold; border:1px solid var(--primary); color:var(--primary);" value="13.05" oninput="runSoon()">
+          </div>
+          <div class="row-input" style="grid-column:1/-1;">
+            <label>Override WACC manual (jangan auto-sync dari WACC Builder)</label>
+            <input type="checkbox" id="d_wacc_manual" onchange="run()" style="width:auto;">
+          </div>
+        </div>
+      </div>
+      <div class="card"><div class="card-title">Scenario Multipliers</div>
+        <div class="table-responsive"><table>
+          <tr><th>Scenario</th><th>Growth Mult</th><th>Margin Adj (pp)</th><th>WACC Adj (pp)</th></tr>
+          <tr><td>Bull</td><td><input type="number" step="0.05" class="table-input" id="scen_bull_g" value="1.3" oninput="runSoon()"></td><td><input type="number" step="0.5" class="table-input" id="scen_bull_m" value="3" oninput="runSoon()"></td><td><input type="number" step="0.25" class="table-input" id="scen_bull_w" value="-1" oninput="runSoon()"></td></tr>
+          <tr><td>Bear</td><td><input type="number" step="0.05" class="table-input" id="scen_bear_g" value="0.7" oninput="runSoon()"></td><td><input type="number" step="0.5" class="table-input" id="scen_bear_m" value="-3" oninput="runSoon()"></td><td><input type="number" step="0.25" class="table-input" id="scen_bear_w" value="1" oninput="runSoon()"></td></tr>
+        </table></div>
+      </div>
+      <div class="kpi-grid" id="dcfKPI" style="grid-template-columns:repeat(2,1fr);"></div>
+      <div class="card"><div class="card-title">Scenario Analysis</div><div class="table-responsive"><table id="tbl-scenario"></table></div></div>
+      <div class="card" id="reverseDcfCard"><div class="card-title">Reverse DCF — Implied Growth</div><div class="table-responsive"><table id="tbl-reverse"></table></div></div>
+      <div class="card"><div class="card-title">FCFF Projection</div><div class="chart-container" style="height:180px;"><canvas id="dcfChart"></canvas></div></div>
+      <div class="card"><div class="card-title">DCF Projection Table</div><div class="table-responsive"><table id="tbl-dcf"></table></div></div>
+      <div class="card"><div class="card-title">Sensitivity: WACC vs Terminal Growth</div><div class="table-responsive"><table id="tbl-sens" style="text-align:center;"></table></div></div>
+      <div class="analyst-box"><div class="analyst-title">DCF Commentary</div><div class="analyst-text" id="ai-dcf"></div></div>
+    </div>
+
+    <!-- 10. MONTE CARLO -->
+    <div class="page" id="page-mc">
+      <div class="card"><div class="card-title">Simulation Parameters</div>
+        <div class="table-responsive"><table>
+          <tr><th>Variable</th><th>Mean (Base)</th><th>Std Dev (σ)</th><th>Distribution</th></tr>
+          <tr><td>Revenue Growth (%)</td><td id="mc_gmean">-</td><td><input type="number" class="table-input" id="mc_gstd" value="3" oninput="runSoon()"></td><td>Normal</td></tr>
+          <tr><td>EBIT Margin (%)</td><td id="mc_mmean">-</td><td><input type="number" class="table-input" id="mc_mstd" value="2" oninput="runSoon()"></td><td>Normal</td></tr>
+          <tr><td>WACC (%)</td><td id="mc_wmean">-</td><td><input type="number" class="table-input" id="mc_wstd" value="1" oninput="runSoon()"></td><td>Normal (bounded)</td></tr>
+          <tr><td>Terminal Growth (%)</td><td id="mc_tmean">-</td><td><input type="number" class="table-input" id="mc_tstd" value="0.5" oninput="runSoon()"></td><td>Normal</td></tr>
+          <tr><td>Random Seed</td><td colspan="3" style="text-align:left;"><input type="number" class="table-input" id="mc_seed" value="42" oninput="runSoon()"> <span style="font-size:10px; color:var(--text-muted);">Deterministic seed</span></td></tr>
+        </table></div>
+        <div style="padding:12px;"><button class="btn-primary" onclick="runMC()">▶ Run 1,000 Simulations</button></div>
+      </div>
+      <div class="kpi-grid" id="mcKPI" style="grid-template-columns:repeat(2,1fr);"></div>
+      <div class="card"><div class="card-title">Value Distribution <span id="mcSeedDisplay" style="font-weight:400; text-transform:none; color:var(--text-muted); font-size:9px;"></span></div><div class="chart-container" style="height:250px;"><canvas id="mcChart"></canvas></div></div>
+      <div class="card"><div class="card-title">Football Field — Multi-Methodology</div><div class="chart-container" style="height:320px;"><canvas id="ffChart"></canvas></div></div>
+      <div class="card"><div class="card-title">Percentile Analysis</div><div class="table-responsive"><table id="tbl-mc"></table></div></div>
+      <div class="analyst-box"><div class="analyst-title">Probabilistic Valuation Commentary</div><div class="analyst-text" id="ai-mc"></div></div>
+    </div>
+
+    <!-- 11. MODEL AUDIT -->
+    <div class="page" id="page-audit">
+      <div class="kpi-grid" id="auditKPI"></div>
+      <div class="card"><div class="card-title">Audit Findings (Sorted by Severity)</div><div id="auditList" style="padding:0;"></div></div>
+      <div class="card"><div class="card-title">Assumption Sanity Check</div><div class="table-responsive"><table id="tbl-audit-assumptions"></table></div></div>
+      <div class="analyst-box"><div class="analyst-title">Audit Summary for Supervisor Review</div><div class="analyst-text" id="ai-audit"></div></div>
+    </div>
+  </div>
+</div>
+
+<footer class="app-footer">
+  <b>QGR Terminal</b> — open-source equity research sandbox. Runs 100% in your browser; nothing is uploaded.
+  Default figures are illustrative placeholders. For educational and research use only — <b>not investment advice</b>.
+  <a href="https://github.com/muhamatirham99-collab/qgr-terminal" style="color:var(--primary);">Source on GitHub</a>
+</footer>
+
+<script>
+const state = { isPrivate: false, peers: [], medEV: null, medPE: null, peersDirty: false, waccManual: false };
+let charts = {};
+const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const cname = () => esc((document.getElementById('companyName') || {}).value || 'The Company');
+const STORE_KEY = 'qgr-terminal-v1';
+let __runTimer = null;
+function runSoon() { clearTimeout(__runTimer); __runTimer = setTimeout(run, 120); }
+function showNoChart(cv) {
+  if (!cv || !cv.parentNode) return;
+  const p = cv.parentNode;
+  if (p.querySelector('.nochart')) return;
+  cv.style.display = 'none';
+  const d = document.createElement('div');
+  d.className = 'nochart';
+  d.style.cssText = 'padding:24px;text-align:center;color:#475569;font-size:11px;';
+  d.textContent = 'Chart library unavailable (offline). Tables and numbers remain fully functional.';
+  p.appendChild(d);
+}
+function mkChart(ctx, cfg) {
+  const cv = ctx && ctx.canvas;
+  if (!window.Chart || !ctx) { showNoChart(cv); return null; }
+  if (cv && cv.parentNode) {
+    const n = cv.parentNode.querySelector('.nochart'); if (n) n.remove();
+    cv.style.display = '';
+  }
+  return new Chart(ctx, cfg);
+}
+function saveState() {
+  try {
+    const data = { inputs: {}, peers: state.peers, peersDirty: !!state.peersDirty, isPrivate: state.isPrivate };
+    document.querySelectorAll('input[id], select[id], textarea[id]').forEach(n => {
+      if (n.type === 'checkbox') data.inputs[n.id] = n.checked;
+      else if (n.type !== 'file') data.inputs[n.id] = n.value;
+    });
+    localStorage.setItem(STORE_KEY, JSON.stringify(data));
+  } catch (e) {}
+}
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (!raw) return false;
+    const data = JSON.parse(raw);
+    Object.entries(data.inputs || {}).forEach(([id, v]) => {
+      const n = document.getElementById(id); if (!n) return;
+      if (n.type === 'checkbox') n.checked = !!v; else n.value = v;
+    });
+    if (Array.isArray(data.peers) && data.peers.length === 3) { state.peers = data.peers; state.peersDirty = !!data.peersDirty; }
+    state.isPrivate = !!data.isPrivate;
+    return true;
+  } catch (e) { return false; }
+}
+function resetAll() {
+  if (!confirm('Hapus semua data tersimpan dan kembali ke nilai default?')) return;
+  try { localStorage.removeItem(STORE_KEY); } catch (e) {}
+  location.reload();
+}
+
+const IND = {
+  general:{name:"General",gm:[0.30,0.15],nm:[0.05,0.02],roe:[0.15,0.08],roic:[0.10,0.05],de:[1,2],ic:[3,1.5],at:[1,0.5],it:[6,3],pe:[15,25],ev:[7,11]},
+  tech:{name:"Technology",gm:[0.60,0.40],nm:[0.15,0.05],roe:[0.20,0.10],roic:[0.15,0.08],de:[0.5,1.5],ic:[5,2],at:[0.8,0.4],it:[10,5],pe:[25,40],ev:[15,25]},
+  mining:{name:"Mining",gm:[0.25,0.15],nm:[0.10,0.03],roe:[0.15,0.08],roic:[0.10,0.05],de:[1.5,2.5],ic:[2.5,1.2],at:[0.6,0.3],it:[4,2],pe:[8,15],ev:[5,8]},
+  retail:{name:"Retail",gm:[0.25,0.15],nm:[0.04,0.015],roe:[0.15,0.08],roic:[0.12,0.06],de:[1,2],ic:[3,1.5],at:[2,1],it:[8,4],pe:[12,20],ev:[6,10]},
+  manufacturing:{name:"Manufacturing",gm:[0.30,0.20],nm:[0.08,0.03],roe:[0.15,0.08],roic:[0.10,0.06],de:[1.2,2],ic:[3,1.5],at:[1,0.5],it:[6,3],pe:[12,20],ev:[6,10]},
+  property:{name:"Real Estate",gm:[0.35,0.20],nm:[0.15,0.05],roe:[0.15,0.08],roic:[0.08,0.04],de:[2,3.5],ic:[1.5,1],at:[0.3,0.15],it:[2,1],pe:[10,18],ev:[8,14]},
+  banking:{name:"Banking",gm:[0.80,0.60],nm:[0.20,0.10],roe:[0.15,0.10],roic:[0.12,0.08],de:[4,7],ic:[1.2,1],at:[0.1,0.05],it:[999,999],pe:[10,15],ev:[6,10]},
+  fmcg:{name:"FMCG",gm:[0.35,0.25],nm:[0.10,0.05],roe:[0.20,0.12],roic:[0.15,0.10],de:[1,2],ic:[5,3],at:[1.5,0.8],it:[7,4],pe:[20,30],ev:[12,18]},
+  infra:{name:"Infrastructure",gm:[0.20,0.10],nm:[0.08,0.03],roe:[0.12,0.06],roic:[0.08,0.04],de:[1.5,3],ic:[2,1.2],at:[0.4,0.2],it:[5,2],pe:[12,20],ev:[7,12]},
+  health:{name:"Healthcare",gm:[0.40,0.25],nm:[0.12,0.06],roe:[0.15,0.08],roic:[0.12,0.07],de:[0.8,1.5],ic:[4,2],at:[1,0.5],it:[5,3],pe:[20,30],ev:[12,18]},
+  telecom:{name:"Telecom",gm:[0.45,0.30],nm:[0.10,0.05],roe:[0.15,0.08],roic:[0.10,0.06],de:[1.5,2.5],ic:[3,1.5],at:[0.6,0.3],it:[15,8],pe:[15,22],ev:[6,9]},
+  agri:{name:"Agriculture",gm:[0.20,0.10],nm:[0.08,0.02],roe:[0.12,0.06],roic:[0.10,0.05],de:[1,2],ic:[2.5,1.2],at:[0.7,0.3],it:[4,2],pe:[10,15],ev:[6,10]}
+};
+
+const fmt = n => isFinite(n) ? n.toLocaleString('en-US',{maximumFractionDigits:0}) : '—';
+const fmtD = (n, d=2) => isFinite(n) ? n.toLocaleString('en-US',{minimumFractionDigits:d, maximumFractionDigits:d}) : '—';
+const pct = n => isFinite(n) ? (n*100).toFixed(2)+'%' : '—';
+const x = n => isFinite(n) ? n.toFixed(2)+'x' : '—';
+const el = id => document.getElementById(id);
+
+function toggleSettings() { el('settingsDropdown').classList.toggle('active'); el('settingsOverlay').classList.toggle('active'); }
+function setMode(mode, closeMenu) {
+  const nextPriv = (mode === 'private');
+  if (nextPriv !== state.isPrivate && state.peersDirty && !confirm('Mengganti mode akan mereset data peer yang sudah diedit manual. Lanjutkan?')) return;
+  state.isPrivate = nextPriv;
+  el('btn-public').classList.toggle('active', !state.isPrivate);
+  el('btn-private').classList.toggle('active', state.isPrivate);
+  el('market-data-section').classList.toggle('hidden', state.isPrivate);
+  el('private-data-section').classList.toggle('hidden', !state.isPrivate);
+  if (closeMenu) toggleSettings();
+  resetPeersToSector();
+  run();
+}
+function getInd() { return IND[el('industrySelect').value] || IND.general; }
+function onIndustryChange() {
+  if (state.peersDirty && !confirm('Mengganti industri akan mereset data peer yang sudah diedit manual. Lanjutkan?')) return;
+  resetPeersToSector(); run();
+}
+function resetPeersClick() {
+  if (state.peersDirty && !confirm('Reset semua data peer ke default sektor?')) return;
+  resetPeersToSector(); run();
+}
+function toggleInput() {
+  const b = el('inputBody'), i = el('toggleIcon');
+  if (b.style.display === 'none') { b.style.display='block'; i.innerText='▼'; } else { b.style.display='none'; i.innerText='▶'; }
+}
+if (window.innerWidth < 900) { el('inputBody').style.display='none'; el('toggleIcon').innerText='▶'; }
+
+document.querySelectorAll('.tab').forEach(t => {
+  t.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
+    document.querySelectorAll('.page').forEach(x => x.classList.remove('active'));
+    t.classList.add('active');
+    el('page-' + t.dataset.page).classList.add('active');
+    if (t.dataset.page === 'overview') setTimeout(drawRadar, 50);
+    if (t.dataset.page === 'dcf') setTimeout(calcDCF, 50);
+    if (t.dataset.page === 'mc') setTimeout(runMC, 50);
+    if (t.dataset.page === 'historical') setTimeout(drawHistChart, 50);
+    if (t.dataset.page === 'audit') setTimeout(runAudit, 50);
+  });
+});
+
+function resetPeersToSector() {
+  const key = el('industrySelect').value || 'general';
+  const ind = IND[key];
+  const evMid = (ind.ev[0] + ind.ev[1]) / 2;
+  const peMid = (ind.pe[0] + ind.pe[1]) / 2;
+  const roeMid = (ind.roe[0] + ind.roe[1]) / 2 * 100;
+  const nmMid = (ind.nm[0] + ind.nm[1]) / 2 * 100;
+  const derMid = (ind.de[0] + ind.de[1]) / 2;
+  state.peers = [
+    { name: `${ind.name} Peer A`, pe: +(peMid*0.92).toFixed(1), pbv: +(1.8 + derMid*0.3).toFixed(1), ev: +(evMid*0.92).toFixed(1), roe: +(roeMid*1.05).toFixed(1), der: +(derMid*0.9).toFixed(2), nm: +(nmMid*1.05).toFixed(1), mcap: 500000 },
+    { name: `${ind.name} Peer B`, pe: +(peMid*1.00).toFixed(1), pbv: +(2.0 + derMid*0.35).toFixed(1), ev: +(evMid*1.00).toFixed(1), roe: +(roeMid*0.98).toFixed(1), der: +(derMid*1.0).toFixed(2), nm: +(nmMid*0.98).toFixed(1), mcap: 800000 },
+    { name: `${ind.name} Peer C`, pe: +(peMid*1.10).toFixed(1), pbv: +(2.2 + derMid*0.4).toFixed(1), ev: +(evMid*1.08).toFixed(1), roe: +(roeMid*0.92).toFixed(1), der: +(derMid*1.1).toFixed(2), nm: +(nmMid*0.94).toFixed(1), mcap: 600000 }
+  ];
+  state.peersDirty = false;
+  renderPeerInputs();
+}
+
+function renderPeerInputs() {
+  const isPriv = state.isPrivate;
+  el('tbl-comps-head').innerHTML = `<tr>
+    <th style="text-align:left;">Company</th>
+    <th>${isPriv?'Book Eq':'Mkt Cap'}</th>
+    ${isPriv ? '' : '<th>P/E</th><th>P/BV</th>'}
+    <th>EV/EBITDA</th><th>ROE %</th><th>DER</th><th>Net Margin %</th>
+  </tr>`;
+  let html = '';
+  state.peers.forEach((p, i) => {
+    html += `<tr>
+      <td><input type="text" class="table-input" id="peer_name_${i}" value="${esc(p.name)}" style="width:86px; text-align:left;" oninput="updatePeer(${i})"></td>
+      <td><input type="number" class="table-input" id="peer_mcap_${i}" value="${p.mcap}" oninput="updatePeer(${i})"></td>
+      ${isPriv ? '' : `<td><input type="number" step="0.1" class="table-input" id="peer_pe_${i}" value="${p.pe}" oninput="updatePeer(${i})"></td>
+                      <td><input type="number" step="0.1" class="table-input" id="peer_pbv_${i}" value="${p.pbv}" oninput="updatePeer(${i})"></td>`}
+      <td><input type="number" step="0.1" class="table-input" id="peer_ev_${i}" value="${p.ev}" oninput="updatePeer(${i})"></td>
+      <td><input type="number" step="0.1" class="table-input" id="peer_roe_${i}" value="${p.roe}" oninput="updatePeer(${i})"></td>
+      <td><input type="number" step="0.05" class="table-input" id="peer_der_${i}" value="${p.der}" oninput="updatePeer(${i})"></td>
+      <td><input type="number" step="0.1" class="table-input" id="peer_nm_${i}" value="${p.nm}" oninput="updatePeer(${i})"></td>
+    </tr>`;
+  });
+  el('tbl-comps-inputs').innerHTML = html;
+}
+
+function updatePeer(i) {
+  const p = state.peers[i];
+  p.name = el(`peer_name_${i}`).value;
+  p.mcap = parseFloat(el(`peer_mcap_${i}`).value) || 0;
+  if (!state.isPrivate) { p.pe = parseFloat(el(`peer_pe_${i}`).value) || 0; p.pbv = parseFloat(el(`peer_pbv_${i}`).value) || 0; }
+  p.ev = parseFloat(el(`peer_ev_${i}`).value) || 0;
+  p.roe = parseFloat(el(`peer_roe_${i}`).value) || 0;
+  p.der = parseFloat(el(`peer_der_${i}`).value) || 0;
+  p.nm = parseFloat(el(`peer_nm_${i}`).value) || 0;
+  state.peersDirty = true;
+  runSoon();
+}
+
+function run() {
+  ['revenue','cogs','opex','da','interest','tax','sga','ppe','cash','ar','inv','oca','ta','cl','ap','debt','totalliab','eq','re','priorwc','price','shares','beta','equityvol','equityvol_p','illiq',
+   'b_prior_rev','b_prior_cogs','b_prior_ar','b_prior_da','b_prior_sga','b_prior_ca','b_prior_ta','b_prior_debt','b_prior_ppe','b_cfo',
+   'be_var_cogs','be_var_opex','cov_nde','cov_ic','cov_dc',
+   'ddm_d0','ddm_ke','ddm_g1','ddm_n','ddm_g2',
+   'w_dcf','w_ev','w_pe','w_ddm','w_prec',
+   'scen_bull_g','scen_bull_m','scen_bull_w','scen_bear_g','scen_bear_m','scen_bear_w'].forEach(k => {
+    const input = el('in_' + k) || el(k);
+    if (input) state[k] = parseFloat(input.value) || 0;
+  });
+  state.waccManual = !!(el('d_wacc_manual') && el('d_wacc_manual').checked);
+  const r = buildMetrics(state);
+
+  // Auto-sync WACC field with WACC Builder unless user explicitly overrides it
+  if (!state.waccManual) el('d_wacc').value = (calcWACC() * 100).toFixed(2);
+
+  updateUI(r);
+  calcWACC();
+  runFinModel();
+  runComps(r);
+  runQuant(r);
+  runForensic(r);
+  runHistorical(r);
+  runCredit(r);
+  runValuationExtras(r);
+  runBreakeven(r);
+  runValuationSummary(r);
+  generateAllAI(r);
+  if (el('page-overview').classList.contains('active')) drawRadar();
+  if (el('page-mc').classList.contains('active')) runMC();
+  if (el('page-audit').classList.contains('active')) runAudit();
+  saveState();
+}
+
+// Single source of truth for all derived metrics.
+// Used by run(), runAudit(), runMC(), drawRadar() so every tab sees identical numbers.
+function buildMetrics(s) {
+  const r = {};
+  r.gross = s.revenue - s.cogs;
+  r.ebit = r.gross - s.opex - s.da;
+  r.ebt = r.ebit - s.interest;
+  r.taxAmt = r.ebt > 0 ? r.ebt * (s.tax/100) : 0;
+  r.net = r.ebt - r.taxAmt;
+  r.ebitda = r.ebit + s.da;
+  r.ca = s.cash + s.ar + s.inv + s.oca;
+  r.nwc = s.ar + s.inv - s.ap;
+  r.netDebt = s.debt - s.cash;
+  r.totalLiab = s.totalliab > 0 ? s.totalliab : (s.ta - s.eq);
+  if (s.isPrivate) { r.marketCap = s.eq; r.ev = s.eq + s.debt - s.cash; }
+  else { r.marketCap = s.price * s.shares; r.ev = r.marketCap + s.debt - s.cash; }
+  r.cr = s.cl > 0 ? r.ca/s.cl : 0;
+  r.qr = s.cl > 0 ? (r.ca-s.inv)/s.cl : 0;
+  r.cashR = s.cl > 0 ? s.cash/s.cl : 0;
+  r.wc = r.ca - s.cl;
+  r.gm = s.revenue > 0 ? r.gross/s.revenue : 0;
+  r.om = s.revenue > 0 ? r.ebit/s.revenue : 0;
+  r.ebitMargin = r.om;
+  r.nm = s.revenue > 0 ? r.net/s.revenue : 0;
+  r.roa = s.ta > 0 ? r.net/s.ta : 0;
+  r.roe = s.eq > 0 ? r.net/s.eq : 0;
+  r.roic = (s.ta-s.cl) > 0 ? (r.ebit*(1-s.tax/100))/(s.ta-s.cl) : 0;
+  r.de = s.eq > 0 ? s.debt/s.eq : 0;
+  r.daR = s.ta > 0 ? s.debt/s.ta : 0;
+  r.em = s.eq > 0 ? s.ta/s.eq : 0;
+  // Fail-safe (not fail-open): negative/zero EBITDA => Infinity when there is debt (shows as "—" and a red flag)
+  r.ndEbitda = r.ebitda > 0 ? r.netDebt/r.ebitda : (r.netDebt > 0 ? Infinity : 0);
+  r.totalDebtEbitda = r.ebitda > 0 ? s.debt/r.ebitda : (s.debt > 0 ? Infinity : 0);
+  r.ic = s.interest > 0 ? r.ebit/s.interest : Infinity;
+  r.at = s.ta > 0 ? s.revenue/s.ta : 0;
+  r.it = s.inv > 0 ? s.cogs/s.inv : 0;
+  r.rt = s.ar > 0 ? s.revenue/s.ar : 0;
+  r.dso = r.rt > 0 ? 365/r.rt : 0;
+  r.dio = r.it > 0 ? 365/r.it : 0;
+  r.dpo = s.ap > 0 ? 365/(s.cogs/s.ap) : 0;
+  r.ccc = r.dso + r.dio - r.dpo;
+  if (s.isPrivate) { r.eps=0; r.bvps=0; r.pe=0; r.pb=0; r.ps=0; r.fcfYield=0; }
+  else {
+    r.eps = s.shares > 0 ? r.net/s.shares : 0;
+    r.bvps = s.shares > 0 ? s.eq/s.shares : 0;
+    r.pe = r.eps > 0 ? s.price/r.eps : 0;
+    r.pb = r.bvps > 0 ? s.price/r.bvps : 0;
+    r.ps = s.revenue > 0 ? r.marketCap/s.revenue : 0;
+    r.fcfYield = r.marketCap > 0 ? ((r.net + s.da - 0.06*s.revenue) / r.marketCap) : 0;
+  }
+  r.evEbitda = r.ebitda > 0 ? r.ev/r.ebitda : (r.ev > 0 ? Infinity : 0);
+  r.evSales = s.revenue > 0 ? r.ev/s.revenue : 0;
+  const hasPrior = s.priorwc > 0;
+  const deltaNWC = hasPrior ? (r.nwc - s.priorwc) : 0;
+  r.cfoProxy = r.net + s.da - deltaNWC;
+  r.hasPrior = hasPrior;
+  return r;
+}
+
+function row(name, val, bench, status, desc) {
+  let c = 'val-neutral';
+  if (status === 'good') c = 'val-pos';
+  if (status === 'warn') c = 'val-warn';
+  if (status === 'bad') c = 'val-neg';
+  return `<tr><td>${name}</td><td class="num ${c}">${val}</td><td style="font-family:var(--font-mono); font-size:9px; color:var(--text-muted)">${bench}</td><td style="color:var(--text-muted); font-size:10px">${desc}</td></tr>`;
+}
+function sF(v,g,w){return v>=g?'good':v>=w?'warn':'bad';}
+function sFI(v,g,w){return v<=g?'good':v<=w?'warn':'bad';}
+
+function updateUI(r) {
+  const ind = getInd();
+  let warnings = [];
+  if (state.totalliab > 0) {
+    const diff = state.ta - (state.totalliab + state.eq);
+    if (Math.abs(diff) > 10) warnings.push(`BS out: TA ${fmt(state.ta)} ≠ TL+Eq ${fmt(state.totalliab + state.eq)}`);
+  }
+  if (state.ta > 0 && state.ta < r.ca) warnings.push(`TA < CA`);
+  if (warnings.length > 0) el('bsWarning').innerHTML = `<div class="alert alert-warn">⚠️ ${warnings.join('. ')}</div>`;
+  else el('bsWarning').innerHTML = `<div class="alert alert-success">✓ Balance Sheet Integrity Checked</div>`;
+
+  el('kpiBox').innerHTML = `
+    <div class="kpi-card"><div class="kpi-label">Revenue</div><div class="kpi-val">${fmt(state.revenue)}</div></div>
+    <div class="kpi-card"><div class="kpi-label">EBITDA</div><div class="kpi-val">${fmt(r.ebitda)}</div></div>
+    <div class="kpi-card"><div class="kpi-label">Net Income</div><div class="kpi-val ${r.net>=0?'val-pos':'val-neg'}">${fmt(r.net)}</div></div>
+    <div class="kpi-card"><div class="kpi-label">${state.isPrivate ? 'Book Equity' : 'Market Cap'}</div><div class="kpi-val">${fmt(state.isPrivate ? state.eq : r.marketCap)}</div></div>`;
+
+  el('tbl-profitability').innerHTML = row('Gross Margin', pct(r.gm), `> ${(ind.gm[0]*100).toFixed(0)}%`, sF(r.gm, ind.gm[0], ind.gm[1]), 'Production efficiency') + row('Operating Margin', pct(r.om), '> 10%', sF(r.om,0.10,0.05), 'EBIT margin') + row('Net Margin', pct(r.nm), `> ${(ind.nm[0]*100).toFixed(0)}%`, sF(r.nm, ind.nm[0], ind.nm[1]), 'Bottom-line') + row('ROE', pct(r.roe), `> ${(ind.roe[0]*100).toFixed(0)}%`, sF(r.roe, ind.roe[0], ind.roe[1]), 'Return on Equity') + row('ROIC', pct(r.roic), `> ${(ind.roic[0]*100).toFixed(0)}%`, sF(r.roic, ind.roic[0], ind.roic[1]), 'Return on Invested Capital');
+  el('tbl-liquidity').innerHTML = row('Current Ratio', x(r.cr), '> 1.5x', sF(r.cr,1.5,1), 'CA / CL') + row('Quick Ratio', x(r.qr), '> 1.0x', sF(r.qr,1,0.7), '(CA-Inv) / CL') + row('Cash Ratio', x(r.cashR), '> 0.5x', sF(r.cashR,0.5,0.2), 'Cash / CL') + row('Working Capital', fmt(r.wc), '> 0', r.wc>0?'good':'bad', 'Net WC');
+  el('tbl-leverage').innerHTML = row('Debt / Equity', x(r.de), `< ${ind.de[0].toFixed(1)}x`, sFI(r.de, ind.de[0], ind.de[1]), 'Total Debt / Equity') + row('Debt / Assets', pct(r.daR), '< 40%', sFI(r.daR,0.4,0.6), 'Debt / Assets') + row('Net Debt / EBITDA', x(r.ndEbitda), '< 3.0x', sFI(r.ndEbitda,3,4), 'Leverage coverage') + row('Interest Coverage', r.ic===Infinity?'∞':x(r.ic), `> ${ind.ic[0].toFixed(1)}x`, r.ic>ind.ic[0]?'good':r.ic>ind.ic[1]?'warn':'bad', 'EBIT / Interest');
+  el('tbl-efficiency').innerHTML = row('Asset Turnover', x(r.at), `> ${ind.at[0].toFixed(1)}x`, r.at>ind.at[0]?'good':r.at>ind.at[1]?'warn':'bad', 'Rev / Assets') + row('Inventory Turnover', x(r.it), `> ${ind.it[0].toFixed(1)}x`, r.it>ind.it[0]?'good':r.it>ind.it[1]?'warn':'bad', 'COGS / Inv') + row('DSO', r.dso.toFixed(0)+' days', '< 45 days', r.dso<45?'good':r.dso<90?'warn':'bad', 'Days Sales Outstanding') + row('CCC', r.ccc.toFixed(0)+' days', '< 30 days', r.ccc<30?'good':r.ccc<90?'warn':'bad', 'Cash Conversion Cycle');
+
+  if (state.isPrivate) {
+    el('tbl-valuation').innerHTML = row('EPS', 'N/A', 'Private', 'neutral', 'No public shares') + row('P/E Ratio', 'N/A', 'Private', 'neutral', 'No market price') + row('EV / EBITDA', r.evEbitda>0?x(r.evEbitda):'N/A', `${ind.ev[0]}-${ind.ev[1]}x`, r.evEbitda>0?(r.evEbitda<ind.ev[1]?'neutral':'warn'):'bad', 'Primary M&A multiple') + row('EV / Sales', r.evSales>0?x(r.evSales):'N/A', 'Varies', 'neutral', 'Revenue multiple');
+  } else {
+    el('tbl-valuation').innerHTML = row('EPS', r.eps.toFixed(2), 'Positive', r.eps>0?'good':'bad', 'Earnings Per Share') + row('P/E Ratio', r.pe>0?x(r.pe):'N/A', `${ind.pe[0]}-${ind.pe[1]}x`, r.pe>0?(r.pe<ind.pe[0]||r.pe>ind.pe[1]*1.5?'warn':'neutral'):'bad', 'Price/Earnings') + row('P/B Ratio', r.pb>0?x(r.pb):'N/A', '1-3x', r.pb>0?(r.pb<1||r.pb>5?'warn':'neutral'):'bad', 'Price/Book') + row('EV / EBITDA', r.evEbitda>0?x(r.evEbitda):'N/A', `${ind.ev[0]}-${ind.ev[1]}x`, r.evEbitda>0?(r.evEbitda<ind.ev[1]*1.2?'neutral':'warn'):'bad', 'EV/EBITDA') + row('FCF Yield', pct(r.fcfYield), '> 5%', r.fcfYield>0.05?'good':r.fcfYield>0.02?'warn':'bad', 'FCF/Market Cap');
+  }
+
+  el('tbl-ev').innerHTML = `<tr><td>${state.isPrivate ? 'Book Equity' : 'Market Cap'}</td><td class="num">${fmt(state.isPrivate ? state.eq : r.marketCap)}</td><td>${state.isPrivate ? 'Book Value' : 'Price × Shares'}</td></tr>
+    <tr><td>(+) Total Debt</td><td class="num">${fmt(state.debt)}</td><td>Interest-bearing debt</td></tr>
+    <tr><td>(−) Cash</td><td class="num">${fmt(state.cash)}</td><td>Cash & equivalents</td></tr>
+    <tr style="font-weight:bold; background:var(--surface)"><td>Enterprise Value</td><td class="num">${fmt(r.ev)}</td><td>Total Firm Value</td></tr>`;
+}
+
+function calcWACC() {
+  if(!el('wacc_rf')) return 0.10;
+  const rf = (parseFloat(el('wacc_rf').value)||0) / 100;
+  const beta = parseFloat(el('wacc_beta').value) || 0;
+  const mrp = (parseFloat(el('wacc_mrp').value)||0) / 100;
+  const crp = (parseFloat(el('wacc_crp').value)||0) / 100;
+  const tax = state.tax / 100;
+  const ke = rf + (beta * mrp) + crp;
+  const mktCap = state.isPrivate ? state.eq : (state.price * state.shares);
+  const debt = state.debt;
+  const v = mktCap + debt;
+  const we = v > 0 ? mktCap / v : 0;
+  const wd = v > 0 ? debt / v : 0;
+  const kd_pre = debt > 0 ? state.interest / debt : 0;
+  const kd_post = kd_pre * (1 - tax);
+  let wacc = (we * ke) + (wd * kd_post);
+  if (wacc <= 0) wacc = 0.10;
+  if(el('out_ke')) el('out_ke').innerText = (ke*100).toFixed(2) + '%';
+  if(el('out_kdpre')) el('out_kdpre').innerText = (kd_pre*100).toFixed(2) + '%';
+  if(el('out_kdpost')) el('out_kdpost').innerText = (kd_post*100).toFixed(2) + '%';
+  if(el('out_we')) el('out_we').innerText = (we*100).toFixed(2) + '%';
+  if(el('out_wd')) el('out_wd').innerText = (wd*100).toFixed(2) + '%';
+  if(el('out_wacc')) el('out_wacc').innerText = (wacc*100).toFixed(2) + '%';
+  return wacc;
+}
+function applyWACC() { el('d_wacc').value = (calcWACC() * 100).toFixed(2); el('d_wacc_manual').checked = true; state.waccManual = true; run(); }
+
+function calcAltman(r) {
+  const s = state;
+  const totalLiab = Math.max(1, r.totalLiab);
+  const reExplicit = s.re > 0;
+  const re = reExplicit ? s.re : s.eq * 0.5;
+  let z, interp, status;
+  if (state.isPrivate) {
+    z = 0.717*(r.wc/s.ta) + 0.847*(re/s.ta) + 3.107*(r.ebit/s.ta) + 0.420*(s.eq/totalLiab) + 0.998*(s.revenue/s.ta);
+    if (z > 2.90) { status='good'; interp="Safe Zone"; }
+    else if (z > 1.23) { status='warn'; interp="Grey Zone"; }
+    else { status='bad'; interp="Distress Zone"; }
+  } else {
+    z = 1.2*(r.wc/s.ta) + 1.4*(re/s.ta) + 3.3*(r.ebit/s.ta) + 0.6*(r.marketCap/totalLiab) + 1.0*(s.revenue/s.ta);
+    if (z > 2.99) { status='good'; interp="Safe Zone"; }
+    else if (z > 1.81) { status='warn'; interp="Grey Zone"; }
+    else { status='bad'; interp="Distress Zone"; }
+  }
+  return { z, status, interp, wc:r.wc/s.ta, re:re/s.ta, ebit:r.ebit/s.ta, mktcap:r.marketCap/totalLiab, sales:s.revenue/s.ta, reExplicit, reUsed: re };
+}
+
+function calcOhlson(r) {
+  const s = state;
+  const ta = Math.max(1, s.ta);
+  const tl = Math.max(1, r.totalLiab);
+  const ca = Math.max(1, r.ca);
+  const cl = Math.max(1, s.cl);
+  const ni = r.net;
+  const ffo = ni + s.da;
+  const taMillions = Math.max(1, ta / 1e6);
+  const O = -1.32 - 0.407 * Math.log10(taMillions) + 6.03 * (tl / ta) - 1.43 * (r.wc / ta) + 0.0757 * (cl / ca) - 2.37 * (ni / ta) - 1.83 * (ffo / tl) + 0.285 * (ni < 0 ? 1 : 0) - 1.72 * (tl > ta ? 1 : 0);
+  const prob = Math.max(0.001, Math.min(0.999, 1 / (1 + Math.exp(-O))));
+  const status = prob < 0.10 ? 'good' : prob < 0.30 ? 'warn' : 'bad';
+  return { O, prob, status };
+}
+
+function calcQualityChecklist(r) {
+  const cfo = r.cfoProxy;
+  const checks = [
+    { name: '1. ROA > 0', ok: r.roa > 0 },
+    { name: '2. CFO > 0', ok: cfo > 0 },
+    { name: '3. CFO > NI (Low Accruals)', ok: cfo > r.net },
+    { name: '4. Debt/Assets < 50%', ok: r.daR < 0.5 },
+    { name: '5. Current Ratio > 1.0', ok: r.cr > 1.0 },
+    { name: '6. No Dilution (EPS > 0)', ok: r.eps > 0 || state.isPrivate },
+    { name: '7. Gross Margin > 15%', ok: r.gm > 0.15 },
+    { name: '8. Asset Turnover > 0.5', ok: r.at > 0.5 },
+    { name: '9. ROE > 8%', ok: r.roe > 0.08 }
+  ];
+  const score = checks.filter(c => c.ok).length;
+  const status = score >= 7 ? 'good' : score >= 4 ? 'warn' : 'bad';
+  return { score, checks, status };
+}
+
+function calcDuPont(r) {
+  const s = state;
+  const taxBurden = r.ebt !== 0 ? r.net / r.ebt : 0;
+  const intBurden = r.ebit !== 0 ? r.ebt / r.ebit : 0;
+  const opMargin = s.revenue > 0 ? r.ebit / s.revenue : 0;
+  const assetTurn = s.ta > 0 ? s.revenue / s.ta : 0;
+  const eqMult = s.eq > 0 ? s.ta / s.eq : 0;
+  return { taxBurden, intBurden, opMargin, assetTurn, eqMult, roeCalc: taxBurden*intBurden*opMargin*assetTurn*eqMult };
+}
+
+function calcForensic(r) {
+  const s = state;
+  const hasPrior = s.priorwc > 0;
+  const deltaNWC = hasPrior ? (r.nwc - s.priorwc) : 0;
+  r.cfoProxy = r.net + s.da - deltaNWC;
+  const cfo = r.cfoProxy;
+  const accrualRatio = s.ta > 0 ? (r.net - cfo) / s.ta : 0;
+  const qoe = Math.abs(r.net) > 0 ? cfo / r.net : 0;
+  const investedCap = Math.max(1, s.ta - s.cl);
+  const earningsYield = r.ev > 0 ? r.ebit / r.ev : 0;
+  const returnOnCap = r.ebit / investedCap;
+  return { accrualRatio, qoe, earningsYield, returnOnCap, hasPrior, deltaNWC, cfoProxy: cfo };
+}
+
+function runQuant(r) {
+  const f = calcForensic(r);
+  const a = calcAltman(r);
+  const p = calcQualityChecklist(r);
+  const d = calcDuPont(r);
+  const oh = calcOhlson(r);
+  const wacc = calcWACC();
+  const investedCapital = Math.max(1, state.ta - state.cl);
+  const econProfit = (r.roic - wacc) * investedCapital;
+
+  el('scoreBox').innerHTML = `
+    <div class="score-card"><div class="score-label">Altman ${state.isPrivate?"Z'":"Z"}-Score</div><div class="score-value" style="color:${a.status==='good'?'var(--green)':a.status==='warn'?'var(--amber)':'var(--red)'}">${a.z.toFixed(2)}</div><div class="score-sub">${a.interp}</div></div>
+    <div class="score-card"><div class="score-label">Quality Checklist</div><div class="score-value" style="color:${p.status==='good'?'var(--green)':p.status==='warn'?'var(--amber)':'var(--red)'}">${p.score}/9</div><div class="score-sub">${p.score>=7?'High Quality':p.score>=4?'Moderate':'Low Quality'}</div></div>
+    <div class="score-card"><div class="score-label">Ohlson Default Prob</div><div class="score-value" style="color:${oh.status==='good'?'var(--green)':oh.status==='warn'?'var(--amber)':'var(--red)'}">${(oh.prob*100).toFixed(1)}%</div><div class="score-sub">O = ${oh.O.toFixed(2)}</div></div>
+    <div class="score-card"><div class="score-label">Value Creation Spread</div><div class="score-value" style="color:${r.roic>wacc?'var(--green)':'var(--red)'}">${r.roic>wacc?'+':''}${((r.roic-wacc)*100).toFixed(1)}pp</div><div class="score-sub">${r.roic>wacc?'ROIC > WACC':'ROIC < WACC'}</div></div>`;
+
+  el('tbl-quant-summary').innerHTML = `
+    <tr><th>Forensic Metric</th><th>Value</th><th>Benchmark</th><th>Signal</th></tr>
+    <tr><td>Ohlson O-Score Default Prob.</td><td class="num">${(oh.prob*100).toFixed(1)}%</td><td class="num">&lt; 10% low risk</td><td class="${oh.status==='good'?'val-pos':oh.status==='warn'?'val-warn':'val-neg'}">${oh.status==='good'?'SAFE':oh.status==='warn'?'MODERATE':'HIGH RISK'}</td></tr>
+    <tr><td>Sloan Accrual Ratio</td><td class="num">${pct(f.accrualRatio)}</td><td class="num">≤ 0.02 clean</td><td class="${f.accrualRatio<=0.02?'val-pos':f.accrualRatio<=0.08?'val-warn':'val-neg'}">${f.accrualRatio<=0.02?'CLEAN':f.accrualRatio<=0.08?'WATCH':'ACCRUAL RISK'}</td></tr>
+    <tr><td>Quality of Earnings (CFO/NI)</td><td class="num">${f.qoe>0?f.qoe.toFixed(2)+'x':'—'}</td><td class="num">≥ 1.0x</td><td class="${f.qoe>=1?'val-pos':f.qoe>=0.7?'val-warn':'val-neg'}">${f.qoe>=1?'HIGH QUALITY':f.qoe>=0.7?'ADEQUATE':'LOW QUALITY'}</td></tr>
+    <tr><td>Magic Formula — Earnings Yield</td><td class="num">${pct(f.earningsYield)}</td><td class="num">≥ 8%</td><td class="${f.earningsYield>=0.08?'val-pos':f.earningsYield>=0.05?'val-warn':'val-neg'}">${f.earningsYield>=0.08?'ATTRACTIVE':'MODEST'}</td></tr>
+    <tr><td>Magic Formula — Return on Capital</td><td class="num">${pct(f.returnOnCap)}</td><td class="num">≥ 15%</td><td class="${f.returnOnCap>=0.15?'val-pos':f.returnOnCap>=0.10?'val-warn':'val-neg'}">${f.returnOnCap>=0.15?'HIGH':'MODERATE'}</td></tr>
+    <tr><td>Economic Profit</td><td class="num ${econProfit>=0?'val-pos':'val-neg'}">${fmt(econProfit)}</td><td class="num">&gt; 0</td><td class="${econProfit>=0?'val-pos':'val-neg'}">${econProfit>=0?'CREATING':'DESTROYING'}</td></tr>
+  `;
+
+  el('tbl-altman').innerHTML = `
+    <tr><th>Component</th><th>Value</th><th>Weight</th><th>Contribution</th></tr>
+    <tr><td>WC / TA</td><td class="num">${a.wc.toFixed(3)}</td><td class="num">${state.isPrivate?'0.717':'1.20'}</td><td class="num">${(a.wc*(state.isPrivate?0.717:1.2)).toFixed(3)}</td></tr>
+    <tr><td>RE / TA${a.reExplicit?'':' (proxy 50% Eq)'}</td><td class="num">${a.re.toFixed(3)}</td><td class="num">${state.isPrivate?'0.847':'1.40'}</td><td class="num">${(a.re*(state.isPrivate?0.847:1.4)).toFixed(3)}</td></tr>
+    <tr><td>EBIT / TA</td><td class="num">${a.ebit.toFixed(3)}</td><td class="num">${state.isPrivate?'3.107':'3.30'}</td><td class="num">${(a.ebit*(state.isPrivate?3.107:3.3)).toFixed(3)}</td></tr>
+    <tr><td>${state.isPrivate?'Eq / Liab':'Mkt Cap / Liab'}</td><td class="num">${a.mktcap.toFixed(3)}</td><td class="num">${state.isPrivate?'0.420':'0.60'}</td><td class="num">${(a.mktcap*(state.isPrivate?0.42:0.6)).toFixed(3)}</td></tr>
+    <tr><td>Sales / TA</td><td class="num">${a.sales.toFixed(3)}</td><td class="num">${state.isPrivate?'0.998':'1.00'}</td><td class="num">${(a.sales*(state.isPrivate?0.998:1.0)).toFixed(3)}</td></tr>
+    <tr style="font-weight:bold; background:var(--surface)"><td colspan="3">Altman ${state.isPrivate?"Z'":"Z"}-Score</td><td class="num">${a.z.toFixed(3)}</td></tr>
+    <tr><td colspan="4" style="text-align:left; font-size:9px; color:var(--text-muted);">${a.reExplicit ? 'RE explicit' : '⚠ RE proxied at 50% Equity — enter Retained Earnings for exact methodology'}</td></tr>`;
+
+  let piotHtml = `<tr><th>Test</th><th>Status</th></tr>`;
+  p.checks.forEach(c => { piotHtml += `<tr><td>${c.name}</td><td class="${c.ok?'val-pos':'val-neg'}">${c.ok?'✓ PASS':'✗ FAIL'}</td></tr>`; });
+  piotHtml += `<tr style="font-weight:bold; background:var(--surface)"><td>Total: ${p.score}/9</td><td class="num">${p.score>=7?'High':p.score>=4?'Moderate':'Low'}</td></tr>`;
+  piotHtml += `<tr><td colspan="2" style="text-align:left; font-size:9px; color:var(--text-muted);">Static checklist inspired by Piotroski F-Score. Standard Piotroski requires YoY deltas.</td></tr>`;
+  el('tbl-piotroski').innerHTML = piotHtml;
+
+  el('tbl-dupont').innerHTML = `
+    <tr><th>Component</th><th>Value</th><th>Formula</th></tr>
+    <tr><td>Tax Burden</td><td class="num">${d.taxBurden.toFixed(3)}</td><td class="num" style="font-size:9px">NI / EBT</td></tr>
+    <tr><td>× Interest Burden</td><td class="num">${d.intBurden.toFixed(3)}</td><td class="num" style="font-size:9px">EBT / EBIT</td></tr>
+    <tr><td>× Operating Margin</td><td class="num">${d.opMargin.toFixed(3)}</td><td class="num" style="font-size:9px">EBIT / Rev</td></tr>
+    <tr><td>× Asset Turnover</td><td class="num">${d.assetTurn.toFixed(3)}</td><td class="num" style="font-size:9px">Rev / TA</td></tr>
+    <tr><td>× Equity Multiplier</td><td class="num">${d.eqMult.toFixed(3)}</td><td class="num" style="font-size:9px">TA / Eq</td></tr>
+    <tr style="font-weight:bold; background:var(--primary-light); color:var(--primary)"><td>= ROE (5-Step)</td><td class="num">${(d.roeCalc*100).toFixed(2)}%</td><td class="num" style="font-size:9px">Reconciled</td></tr>`;
+}
+
+function runForensic(r) {
+  const s = state;
+  const rev = s.revenue, cogs = s.cogs, ar = s.ar, da = s.da, sga = s.sga, ca = r.ca, ta = s.ta, debt = s.debt, ppe = s.ppe;
+  const pRev = s.b_prior_rev, pCogs = s.b_prior_cogs, pAr = s.b_prior_ar, pDa = s.b_prior_da, pSga = s.b_prior_sga, pCa = s.b_prior_ca, pTa = s.b_prior_ta, pDebt = s.b_prior_debt, pPpe = s.b_prior_ppe;
+  const cfo = s.b_cfo > 0 ? s.b_cfo : r.cfoProxy;
+
+  const DSRI = (pRev > 0 && pAr > 0 && rev > 0) ? ((ar/rev) / (pAr/pRev)) : 0;
+  const GM_curr = rev > 0 ? (rev - cogs) / rev : 0;
+  const GM_prev = pRev > 0 ? (pRev - pCogs) / pRev : 0;
+  const GMI = GM_curr > 0 ? (GM_prev / GM_curr) : 0;
+  const AQI_curr = ta > 0 ? 1 - (ca + ppe) / ta : 0;
+  const AQI_prev = pTa > 0 ? 1 - (pCa + pPpe) / pTa : 0;
+  const AQI = AQI_prev > 0 ? (AQI_curr / AQI_prev) : 0;
+  const SGI = pRev > 0 ? (rev / pRev) : 1;
+  const DEPI_curr = (da + ppe) > 0 ? da / (da + ppe) : 0;
+  const DEPI_prev = (pDa + pPpe) > 0 ? pDa / (pDa + pPpe) : 0;
+  const DEPI = DEPI_curr > 0 ? (DEPI_prev / DEPI_curr) : 1;
+  const SGAI = (pRev > 0 && rev > 0 && sga > 0 && pSga > 0) ? ((sga/rev) / (pSga/pRev)) : 1;
+  const LVG_curr = ta > 0 ? (ca + debt) / ta : 0;
+  const LVG_prev = pTa > 0 ? (pCa + pDebt) / pTa : 0;
+  const LVGI = LVG_prev > 0 ? (LVG_curr / LVG_prev) : 1;
+  const TATA = ta > 0 ? (r.net - cfo) / ta : 0;
+
+  const M = -4.84 + 0.92*DSRI + 0.528*GMI + 0.404*AQI + 0.892*SGI + 0.115*DEPI - 0.172*SGAI + 4.679*TATA - 0.327*LVGI;
+  const manipulationRisk = M > -1.78;
+  const status = M > -1.78 ? 'bad' : M > -2.22 ? 'warn' : 'good';
+
+  el('forensicKPI').innerHTML = `
+    <div class="kpi-card"><div class="kpi-label">Beneish M-Score</div><div class="kpi-val ${status==='bad'?'val-neg':status==='warn'?'val-warn':'val-pos'}">${M.toFixed(2)}</div></div>
+    <div class="kpi-card"><div class="kpi-label">Manipulation Risk</div><div class="kpi-val ${manipulationRisk?'val-neg':'val-pos'}">${manipulationRisk?'LIKELY':'UNLIKELY'}</div></div>
+    <div class="kpi-card"><div class="kpi-label">TATA (Accruals)</div><div class="kpi-val">${TATA.toFixed(3)}</div></div>
+    <div class="kpi-card"><div class="kpi-label">DSRI (AR Growth)</div><div class="kpi-val">${DSRI.toFixed(3)}</div></div>`;
+
+  el('tbl-beneish').innerHTML = `
+    <tr><th>Variable</th><th>Value</th><th>Threshold</th><th>Signal</th></tr>
+    <tr><td>DSRI — Days Sales Receivable Index</td><td class="num">${DSRI.toFixed(3)}</td><td class="num">&gt; 1.47 risky</td><td class="${DSRI<1.1?'val-pos':DSRI<1.47?'val-warn':'val-neg'}">${DSRI<1.1?'Normal':DSRI<1.47?'Watch':'HIGH'}</td></tr>
+    <tr><td>GMI — Gross Margin Index</td><td class="num">${GMI.toFixed(3)}</td><td class="num">&gt; 1.0 declining</td><td class="${GMI<=1?'val-pos':GMI<=1.2?'val-warn':'val-neg'}">${GMI<=1?'Stable':GMI<=1.2?'Declining':'DETERIORATING'}</td></tr>
+    <tr><td>AQI — Asset Quality Index</td><td class="num">${AQI.toFixed(3)}</td><td class="num">&gt; 1.0 risk</td><td class="${AQI<=1?'val-pos':AQI<=1.2?'val-warn':'val-neg'}">${AQI<=1?'Normal':'WATCH'}</td></tr>
+    <tr><td>SGI — Sales Growth Index</td><td class="num">${SGI.toFixed(3)}</td><td class="num">&gt; 1.5 high growth</td><td class="${SGI<1.2?'val-pos':SGI<1.5?'val-warn':'val-neg'}">${SGI<1.2?'Modest':SGI<1.5?'Elevated':'AGGRESSIVE'}</td></tr>
+    <tr><td>DEPI — Depreciation Index</td><td class="num">${DEPI.toFixed(3)}</td><td class="num">&gt; 1.0 slowing</td><td class="${DEPI<=1?'val-pos':DEPI<=1.2?'val-warn':'val-neg'}">${DEPI<=1?'Normal':'SLOWING'}</td></tr>
+    <tr><td>SGAI — SG&A Index</td><td class="num">${SGAI.toFixed(3)}</td><td class="num">&gt; 1.0 inefficient</td><td class="${SGAI<=1?'val-pos':SGAI<=1.2?'val-warn':'val-neg'}">${SGAI<=1?'Efficient':'INEFFICIENT'}</td></tr>
+    <tr><td>LVGI — Leverage Index</td><td class="num">${LVGI.toFixed(3)}</td><td class="num">&gt; 1.0 rising</td><td class="${LVGI<=1?'val-pos':LVGI<=1.2?'val-warn':'val-neg'}">${LVGI<=1?'Stable':'RISING'}</td></tr>
+    <tr><td>TATA — Total Accruals to Assets</td><td class="num">${TATA.toFixed(3)}</td><td class="num">&gt; 0.05 high</td><td class="${TATA<0.02?'val-pos':TATA<0.05?'val-warn':'val-neg'}">${TATA<0.02?'Clean':TATA<0.05?'Elevated':'HIGH'}</td></tr>
+    <tr style="font-weight:bold; background:var(--surface)"><td>Beneish M-Score</td><td class="num ${status==='bad'?'val-neg':'val-pos'}">${M.toFixed(2)}</td><td class="num">&gt; −1.78 = likely manipulation</td><td class="${status==='bad'?'val-neg':'val-pos'}">${status==='bad'?'MANIPULATION RISK':'CLEAN'}</td></tr>`;
+
+  let txt = `<p><b>Beneish M-Score Analysis.</b> The 8-variable Beneish M-Score for ${cname()} is <b>${M.toFixed(2)}</b>. `;
+  if (manipulationRisk) {
+    txt += `<b style="color:var(--red)">This is above the −1.78 threshold, indicating elevated probability of earnings manipulation.</b> Beneish's research found this threshold has approximately 76% accuracy in identifying manipulators. Key drivers: `;
+    const drivers = [];
+    if (DSRI > 1.47) drivers.push(`DSRI ${DSRI.toFixed(2)} — receivables growing faster than revenue (potential channel stuffing)`);
+    if (GMI > 1.2) drivers.push(`GMI ${GMI.toFixed(2)} — gross margin deteriorating`);
+    if (SGI > 1.5) drivers.push(`SGI ${SGI.toFixed(2)} — aggressive revenue growth`);
+    if (TATA > 0.05) drivers.push(`TATA ${TATA.toFixed(3)} — high accruals (income not backed by cash)`);
+    txt += drivers.length > 0 ? drivers.join('; ') + '.' : 'no single driver dominates.';
+    txt += ` Recommend detailed review of revenue recognition, receivables aging, and cash conversion.`;
+  } else {
+    txt += `<b style="color:var(--green)">Below −1.78 threshold, indicating no statistical evidence of earnings manipulation.</b> `;
+    txt += `Key components: DSRI ${DSRI.toFixed(2)} (receivables vs revenue), TATA ${TATA.toFixed(3)} (accruals intensity), SGI ${SGI.toFixed(2)} (growth trajectory). All within normal ranges expected for ${getInd().name} sector.`;
+  }
+  txt += `</p><p><b>Methodology.</b> Beneish M-Score combines 8 financial ratios that have historically differed between manipulators and non-manipulators. While not infallible (~30% false positive rate for non-manipulators), it's widely used by forensic accountants, short sellers, and quality-focused institutional investors. Requires prior-year data.</p>`;
+  el('ai-forensic').innerHTML = txt;
+}
+
+function runComps(r) {
+  const peers = state.peers;
+  const valid = arr => arr.filter(v => v !== null && isFinite(v) && v > 0).sort((a,b)=>a-b);
+  const median = arr => { const v = valid(arr); if(!v.length) return null; const m = Math.floor(v.length/2); return v.length%2 ? v[m] : (v[m-1]+v[m])/2; };
+  const mean = arr => { const v = valid(arr); return v.length ? v.reduce((a,b)=>a+b,0)/v.length : null; };
+  const std = arr => { const v = valid(arr); if(!v.length) return null; const m = v.reduce((a,b)=>a+b,0)/v.length; return Math.sqrt(v.reduce((a,b)=>a+(b-m)**2,0)/v.length); };
+  const min = arr => { const v = valid(arr); return v.length ? v[0] : null; };
+  const max = arr => { const v = valid(arr); return v.length ? v[v.length-1] : null; };
+
+  const isPriv = state.isPrivate;
+  const myPE = !isPriv && r.pe > 0 ? r.pe : null;
+  const myPB = !isPriv && r.pb > 0 ? r.pb : null;
+  const myEV = r.evEbitda > 0 ? r.evEbitda : null;
+  const myROE = r.roe * 100;
+  const myDER = r.de;
+  const myNM = r.nm * 100;
+  const myMCap = isPriv ? state.eq : r.marketCap;
+
+  const medPE = median(peers.map(p=>p.pe)), medPB = median(peers.map(p=>p.pbv));
+  const medEV = median(peers.map(p=>p.ev)), medROE = median(peers.map(p=>p.roe));
+  const medDER = median(peers.map(p=>p.der)), medNM = median(peers.map(p=>p.nm));
+  const medMCap = median(peers.map(p=>p.mcap));
+  state.medEV = medEV; state.medPE = medPE;
+
+  const avgPE = mean(peers.map(p=>p.pe)), avgEV = mean(peers.map(p=>p.ev));
+  const stdPE = std(peers.map(p=>p.pe)), stdEV = std(peers.map(p=>p.ev));
+  const minPE = min(peers.map(p=>p.pe)), maxPE = max(peers.map(p=>p.pe));
+  const minEV = min(peers.map(p=>p.ev)), maxEV = max(peers.map(p=>p.ev));
+
+  const premium = (val, med) => (val && med && med > 0) ? ((val/med - 1) * 100).toFixed(1) : null;
+
+  el('tbl-comps-summary').innerHTML = `
+    <tr style="background:var(--primary-light); font-weight:bold;">
+      <td>${cname()} (Target)</td>
+      <td class="num">${fmt(myMCap)}</td>
+      ${isPriv ? '' : `<td class="num">${myPE?x(myPE):'N/A'}</td><td class="num">${myPB?x(myPB):'N/A'}</td>`}
+      <td class="num">${myEV?x(myEV):'N/A'}</td>
+      <td class="num">${myROE.toFixed(1)}%</td>
+      <td class="num">${myDER.toFixed(2)}x</td>
+      <td class="num">${myNM.toFixed(1)}%</td>
+    </tr>
+    <tr style="background:var(--surface); font-weight:bold;">
+      <td>Peer Median</td>
+      <td class="num">${medMCap?fmt(medMCap):'-'}</td>
+      ${isPriv ? '' : `<td class="num">${medPE?x(medPE):'-'}</td><td class="num">${medPB?x(medPB):'-'}</td>`}
+      <td class="num">${medEV?x(medEV):'-'}</td>
+      <td class="num">${medROE?medROE.toFixed(1)+'%':'-'}</td>
+      <td class="num">${medDER?medDER.toFixed(2)+'x':'-'}</td>
+      <td class="num">${medNM?medNM.toFixed(1)+'%':'-'}</td>
+    </tr>
+    <tr style="background:#fffbeb;">
+      <td>Target vs Median (%)</td>
+      <td class="num">${medMCap?premium(myMCap, medMCap)+'%':'-'}</td>
+      ${isPriv ? '' : `<td class="num">${myPE&&medPE?premium(myPE, medPE)+'%':'-'}</td><td class="num">${myPB&&medPB?premium(myPB, medPB)+'%':'-'}</td>`}
+      <td class="num">${myEV&&medEV?premium(myEV, medEV)+'%':'-'}</td>
+      <td class="num">${myROE&&medROE?premium(myROE, medROE)+'%':'-'}</td>
+      <td class="num">${myDER&&medDER?premium(myDER, medDER)+'%':'-'}</td>
+      <td class="num">${myNM&&medNM?premium(myNM, medNM)+'%':'-'}</td>
+    </tr>`;
+
+  el('tbl-comps-stats').innerHTML = `
+    <tr style="background:#e0e7ff;">
+      <td style="font-weight:700;">Peer Stats — EV/EBITDA</td>
+      <td>Mean: ${avgEV?avgEV.toFixed(2):'-'}</td>
+      ${isPriv ? '' : `<td>σ=${stdPE?stdPE.toFixed(2):'-'}</td>`}
+      <td>Min: ${minEV?minEV.toFixed(2):'-'}</td>
+      <td>Max: ${maxEV?maxEV.toFixed(2):'-'}</td>
+      <td colspan="2">σ=${stdEV?stdEV.toFixed(2):'-'}</td>
+      <td colspan="2">Median: ${medEV?medEV.toFixed(2):'-'}</td>
+    </tr>`;
+
+  // Regression
+  const xs = peers.map(p => p.roe);
+  const ys = peers.map(p => p.ev);
+  let slope = 0, intercept = 0, r2 = 0;
+  const n = xs.length;
+  if (n >= 2) {
+    const meanX = xs.reduce((a,b)=>a+b,0)/n;
+    const meanY = ys.reduce((a,b)=>a+b,0)/n;
+    const num = xs.reduce((a,x,i)=>a+(x-meanX)*(ys[i]-meanY),0);
+    const den = xs.reduce((a,x)=>a+(x-meanX)**2,0);
+    slope = den > 0 ? num/den : 0;
+    intercept = meanY - slope*meanX;
+    const yPred = xs.map(x => intercept + slope*x);
+    const ssRes = ys.reduce((a,y,i)=>a+(y-yPred[i])**2,0);
+    const ssTot = ys.reduce((a,y)=>a+(y-meanY)**2,0);
+    r2 = ssTot > 0 ? 1 - ssRes/ssTot : 0;
+  }
+  const targetROE = r.roe * 100;
+  const predictedEV = intercept + slope * targetROE;
+  const impliedEVfromReg = predictedEV * r.ebitda;
+  const impliedEqReg = impliedEVfromReg - (state.debt - state.cash);
+
+  el('tbl-comps-regression').innerHTML = `
+    <tr><th>Regression Analysis</th><th>Value</th><th>Interpretation</th></tr>
+    <tr><td>Equation</td><td class="num">EV/EBITDA = ${intercept.toFixed(2)} + ${slope.toFixed(3)} × ROE(%)</td><td>Linear fit</td></tr>
+    <tr><td>Slope</td><td class="num">${slope.toFixed(3)}</td><td>Each +1pp ROE → +${slope.toFixed(3)}x multiple</td></tr>
+    <tr><td>R²</td><td class="num">${r2.toFixed(3)}</td><td>${r2>0.7?'Strong fit':r2>0.4?'Moderate fit':'Weak fit — small sample'}</td></tr>
+    <tr><td>Target ROE</td><td class="num">${targetROE.toFixed(1)}%</td><td>Actual</td></tr>
+    <tr style="background:var(--primary-light); font-weight:bold;"><td>Predicted EV/EBITDA</td><td class="num">${predictedEV.toFixed(2)}x</td><td>Based on peer relationship</td></tr>
+    <tr style="background:var(--surface); font-weight:bold;"><td>Implied Enterprise Value</td><td class="num">${fmt(impliedEVfromReg)}</td><td>Predicted × EBITDA</td></tr>
+    <tr style="font-weight:bold;"><td>Implied Equity Value</td><td class="num">${fmt(impliedEqReg)}</td><td>EV − Net Debt</td></tr>`;
+
+  let impliedHtml = '';
+  if (medEV && r.ebitda > 0) {
+    const impliedEV = medEV * r.ebitda;
+    const impliedEq = impliedEV - (state.debt - state.cash);
+    const illiqDisc = state.isPrivate ? (state.illiq / 100) : 0;
+    const adjustedEq = impliedEq * (1 - illiqDisc);
+    const prem = (!state.isPrivate && r.marketCap > 0) ? (impliedEq / r.marketCap - 1) : null;
+    const impliedVPS = (!state.isPrivate && state.shares > 0) ? impliedEq / state.shares : 0;
+
+    impliedHtml = `
+      <tr><th>Metric</th><th>Value</th><th>Notes</th></tr>
+      <tr><td>Peer Median EV/EBITDA</td><td class="num">${x(medEV)}</td><td>Based on ${peers.length} peers</td></tr>
+      <tr><td>Target EBITDA</td><td class="num">${fmt(r.ebitda)}</td><td>Current base year</td></tr>
+      <tr style="background:var(--surface); font-weight:bold;"><td>Implied Enterprise Value</td><td class="num">${fmt(impliedEV)}</td><td>Median × EBITDA</td></tr>
+      <tr><td>(−) Net Debt</td><td class="num">${fmt(state.debt - state.cash)}</td><td>Debt − Cash</td></tr>
+      <tr style="font-weight:bold;"><td>Implied Equity Value</td><td class="num">${fmt(impliedEq)}</td><td>EV − Net Debt</td></tr>
+      ${state.isPrivate ? `
+      <tr><td>Illiquidity Discount (${state.illiq}%)</td><td class="num val-neg">−${fmt(impliedEq*illiqDisc)}</td><td>Private adjustment</td></tr>
+      <tr style="font-weight:bold; background:var(--primary-light); color:var(--primary);"><td>Adjusted Private Equity Value</td><td class="num">${fmt(adjustedEq)}</td><td>Fair M&A floor</td></tr>
+      ` : `
+      <tr><td>Current Market Cap</td><td class="num">${fmt(r.marketCap)}</td><td>Market pricing</td></tr>
+      <tr style="font-weight:bold; background:var(--primary-light); color:var(--primary);"><td>Implied Value / Share</td><td class="num">${impliedVPS.toFixed(2)}</td><td>vs current ${state.price.toFixed(2)} (${(prem*100).toFixed(1)}%)</td></tr>
+      `}`;
+  } else {
+    impliedHtml = `<tr><td colspan="3">Enter peer EV/EBITDA inputs</td></tr>`;
+  }
+  el('tbl-comps-implied').innerHTML = impliedHtml;
+}
+
+function parseHistoricalCSV(csv) {
+  const lines = csv.trim().split('\n').filter(l => l.trim());
+  const rows = [];
+  lines.forEach(l => {
+    const parts = l.split(',').map(p => p.trim());
+    if (parts.length >= 7 && isFinite(parseFloat(parts[0]))) {
+      rows.push({
+        year: parseInt(parts[0]), revenue: parseFloat(parts[1]) || 0, ebitda: parseFloat(parts[2]) || 0,
+        netIncome: parseFloat(parts[3]) || 0, totalAssets: parseFloat(parts[4]) || 0,
+        equity: parseFloat(parts[5]) || 0, debt: parseFloat(parts[6]) || 0
+      });
+    }
+  });
+  return rows.sort((a,b) => a.year - b.year);
+}
+
+function runHistorical(r) {
+  const hist = parseHistoricalCSV(el('in_historical').value || '');
+  if (hist.length < 2) {
+    el('histKPI').innerHTML = `<div class="kpi-card" style="grid-column:1/-1;"><div class="kpi-label">No Historical Data</div><div class="kpi-val">Enter CSV above</div></div>`;
+    el('tbl-hist-cagr').innerHTML = '<tr><td>Insufficient data</td></tr>';
+    el('tbl-hist-cs').innerHTML = '<tr><td>Insufficient data</td></tr>';
+    el('tbl-hist-roic').innerHTML = '<tr><td>Insufficient data</td></tr>';
+    return;
+  }
+  const first = hist[0], last = hist[hist.length-1];
+  const years = last.year - first.year;
+
+  const cagrRev = years > 0 && first.revenue > 0 ? Math.pow(last.revenue/first.revenue, 1/years) - 1 : 0;
+  const cagrEbitda = years > 0 && first.ebitda > 0 ? Math.pow(last.ebitda/first.ebitda, 1/years) - 1 : 0;
+  const cagrNI = years > 0 && first.netIncome > 0 ? Math.pow(last.netIncome/first.netIncome, 1/years) - 1 : 0;
+
+  const yoyGrowth = [];
+  for (let i=1; i<hist.length; i++) {
+    if (hist[i-1].revenue > 0) yoyGrowth.push((hist[i].revenue / hist[i-1].revenue - 1) * 100);
+  }
+  const avgYoY = yoyGrowth.length > 0 ? yoyGrowth.reduce((a,b)=>a+b,0)/yoyGrowth.length : 0;
+  const stdYoY = yoyGrowth.length > 1 ? Math.sqrt(yoyGrowth.reduce((a,b)=>a+(b-avgYoY)**2,0)/yoyGrowth.length) : 0;
+  const consistencyScore = Math.max(0, Math.min(100, 100 - stdYoY * 5));
+
+  el('histKPI').innerHTML = `
+    <div class="kpi-card"><div class="kpi-label">Revenue CAGR (${years}Y)</div><div class="kpi-val ${cagrRev>0.05?'val-pos':cagrRev<0?'val-neg':'val-neutral'}">${pct(cagrRev)}</div></div>
+    <div class="kpi-card"><div class="kpi-label">EBITDA CAGR</div><div class="kpi-val ${cagrEbitda>0.05?'val-pos':cagrEbitda<0?'val-neg':'val-neutral'}">${pct(cagrEbitda)}</div></div>
+    <div class="kpi-card"><div class="kpi-label">Net Income CAGR</div><div class="kpi-val ${cagrNI>0.05?'val-pos':cagrNI<0?'val-neg':'val-neutral'}">${pct(cagrNI)}</div></div>
+    <div class="kpi-card"><div class="kpi-label">Growth Consistency</div><div class="kpi-val ${consistencyScore>70?'val-pos':consistencyScore>40?'val-warn':'val-neg'}">${consistencyScore.toFixed(0)}/100</div></div>`;
+
+  el('tbl-hist-cagr').innerHTML = `
+    <tr><th>Metric</th><th>First (${first.year})</th><th>Latest (${last.year})</th><th>CAGR</th><th>Total Growth</th></tr>
+    <tr><td>Revenue</td><td class="num">${fmt(first.revenue)}</td><td class="num">${fmt(last.revenue)}</td><td class="num">${pct(cagrRev)}</td><td class="num">${pct(last.revenue/first.revenue-1)}</td></tr>
+    <tr><td>EBITDA</td><td class="num">${fmt(first.ebitda)}</td><td class="num">${fmt(last.ebitda)}</td><td class="num">${pct(cagrEbitda)}</td><td class="num">${pct(last.ebitda/first.ebitda-1)}</td></tr>
+    <tr><td>Net Income</td><td class="num">${fmt(first.netIncome)}</td><td class="num">${fmt(last.netIncome)}</td><td class="num">${pct(cagrNI)}</td><td class="num">${pct(last.netIncome/first.netIncome-1)}</td></tr>
+    <tr><td>Total Assets</td><td class="num">${fmt(first.totalAssets)}</td><td class="num">${fmt(last.totalAssets)}</td><td class="num">${years>0&&first.totalAssets>0?pct(Math.pow(last.totalAssets/first.totalAssets,1/years)-1):'—'}</td><td class="num">${first.totalAssets>0?pct(last.totalAssets/first.totalAssets-1):'—'}</td></tr>
+    <tr style="background:var(--surface)"><td>Growth Consistency (std dev)</td><td colspan="4" class="num">σ = ${stdYoY.toFixed(2)} pp; Avg YoY = ${avgYoY.toFixed(2)}%</td></tr>`;
+
+  let csHtml = '<tr><th>Year</th><th>Revenue</th><th>EBITDA Margin</th><th>Net Margin</th><th>Asset Turnover</th><th>ROE</th><th>DER</th></tr>';
+  hist.forEach(h => {
+    const om = h.revenue > 0 ? h.ebitda / h.revenue : 0;
+    const nm = h.revenue > 0 ? h.netIncome / h.revenue : 0;
+    const at = h.totalAssets > 0 ? h.revenue / h.totalAssets : 0;
+    const roe = h.equity > 0 ? h.netIncome / h.equity : 0;
+    const der = h.equity > 0 ? h.debt / h.equity : 0;
+    csHtml += `<tr><td>${h.year}</td><td class="num">${fmt(h.revenue)}</td><td class="num">${pct(om)}</td><td class="num">${pct(nm)}</td><td class="num">${at.toFixed(2)}x</td><td class="num">${pct(roe)}</td><td class="num">${der.toFixed(2)}x</td></tr>`;
+  });
+  el('tbl-hist-cs').innerHTML = csHtml;
+
+  const wacc = calcWACC();
+  let roicHtml = '<tr><th>Year</th><th>ROIC (approx)</th><th>Spread vs WACC</th><th>Verdict</th></tr>';
+  hist.forEach(h => {
+    const ic = h.equity + h.debt;
+    const taxRate = state.tax/100;
+    const ni = h.netIncome;
+    const intRatio = state.debt > 0 ? state.interest / state.debt : 0;
+    const interestEst = h.debt * intRatio;
+    const ebitEst = ni > 0 ? ni / (1 - taxRate) + interestEst : ni + interestEst;
+    const roicApprox = ic > 0 ? (ebitEst * (1 - taxRate)) / ic : 0;
+    const spread = roicApprox - wacc;
+    roicHtml += `<tr><td>${h.year}</td><td class="num">${pct(roicApprox)}</td><td class="num ${spread>=0?'val-pos':'val-neg'}">${(spread*100).toFixed(2)} pp</td><td class="${spread>=0?'val-pos':'val-neg'}">${spread>=0?'Value Creation':'Destruction'}</td></tr>`;
+  });
+  roicHtml += `<tr><td colspan="4" style="text-align:left; font-size:9px; color:var(--text-muted);">Approximate ROIC using equity+debt as invested capital proxy.</td></tr>`;
+  el('tbl-hist-roic').innerHTML = roicHtml;
+
+  let txt = `<p><b>Multi-Year Performance Track Record.</b> Over the ${years}-year history, ${cname()} has compounded Revenue at <b>${pct(cagrRev)} CAGR</b> (EBITDA ${pct(cagrEbitda)}, Net Income ${pct(cagrNI)}). `;
+  if (cagrRev > 0.15) txt += `This represents <b>exceptional top-line growth</b>, well above mature-market benchmarks. Such growth typically justifies premium valuation multiples.`;
+  else if (cagrRev > 0.05) txt += `This represents solid, above-inflation growth, indicating a healthy business.`;
+  else if (cagrRev > 0) txt += `This represents modest growth, broadly in line with inflation or GDP.`;
+  else txt += `<b>Revenue has declined over the period</b> — indicates structural headwinds or market contraction.`;
+  txt += `</p>`;
+
+  txt += `<p><b>Growth Consistency.</b> The standard deviation of YoY revenue growth is <b>${stdYoY.toFixed(2)} pp</b> (Consistency Score: ${consistencyScore.toFixed(0)}/100). `;
+  if (consistencyScore > 70) txt += `<b>High consistency</b> — earnings predictability is strong, supporting higher valuation multiples.`;
+  else if (consistencyScore > 40) txt += `Moderate consistency — the business has some cyclicality, typical for most industries.`;
+  else txt += `<b>Low consistency</b> — significant volatility suggests cyclical business or execution challenges.`;
+  txt += `</p>`;
+
+  txt += `<p><b>Compounding Quality.</b> Spread between EBITDA CAGR (${pct(cagrEbitda)}) and Revenue CAGR (${pct(cagrRev)}) of ${((cagrEbitda-cagrRev)*100).toFixed(2)} pp indicates whether margins expanded or compressed. `;
+  if (cagrEbitda > cagrRev) txt += `Positive spread suggests operational leverage and margin expansion — classic sign of scale economies.`;
+  else txt += `Negative spread suggests margin compression — pricing power or cost inflation pressure.`;
+  txt += `</p>`;
+  el('ai-historical').innerHTML = txt;
+}
+
+function drawHistChart() {
+  if (!window.Chart) { showNoChart(el('histChart')); return; }
+  const hist = parseHistoricalCSV(el('in_historical').value || '');
+  if (hist.length < 2) return;
+  const labels = hist.map(h => h.year);
+  const revs = hist.map(h => h.revenue);
+  const ebitdas = hist.map(h => h.ebitda);
+  const nis = hist.map(h => h.netIncome);
+  const ctx = el('histChart').getContext('2d');
+  if (charts.hist) charts.hist.destroy();
+  charts.hist = mkChart(ctx, {
+    type: 'line',
+    data: { labels, datasets: [
+      { label: 'Revenue', data: revs, borderColor: '#002d72', backgroundColor: 'rgba(0,45,114,0.1)', tension: 0.2 },
+      { label: 'EBITDA', data: ebitdas, borderColor: '#047857', backgroundColor: 'rgba(4,120,87,0.1)', tension: 0.2 },
+      { label: 'Net Income', data: nis, borderColor: '#b45309', backgroundColor: 'rgba(180,83,9,0.1)', tension: 0.2 }
+    ]},
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { font: { size: 9 } } } }, scales: { y: { beginAtZero: true, ticks: { font: { size: 9 } } }, x: { ticks: { font: { size: 9 } } } } }
+  });
+}
+
+function runCredit(r) {
+  const s = state;
+  const wacc = calcWACC();
+
+  const ndEbitda = r.ndEbitda;
+  const tdeEbitda = r.totalDebtEbitda;
+  const ic = r.ic === Infinity ? 99 : r.ic;
+  const cfoDebt = s.debt > 0 ? r.cfoProxy / s.debt : 0;
+  const ffo = r.net + s.da + s.interest;
+  const ffoDebt = s.debt > 0 ? ffo / s.debt : 0;
+  const debtCapital = (s.debt + s.eq) > 0 ? s.debt / (s.debt + s.eq) : 0;
+  const debtAssets = r.daR;
+  const ebitdaInterest = s.interest > 0 ? r.ebitda / s.interest : Infinity;
+
+  function ratingFromMetrics() {
+    let score = 0;
+    if (ndEbitda < 1) score += 4; else if (ndEbitda < 2) score += 3; else if (ndEbitda < 3) score += 2; else if (ndEbitda < 4.5) score += 1;
+    if (ic > 10) score += 4; else if (ic > 6) score += 3; else if (ic > 4.5) score += 2; else if (ic > 3) score += 1;
+    if (cfoDebt > 0.25) score += 3; else if (cfoDebt > 0.15) score += 2; else if (cfoDebt > 0.08) score += 1;
+    if (debtCapital < 0.30) score += 3; else if (debtCapital < 0.50) score += 2; else if (debtCapital < 0.70) score += 1;
+    if (score >= 12) return { rating: 'AAA/AA', cls: 'val-pos' };
+    if (score >= 10) return { rating: 'A', cls: 'val-pos' };
+    if (score >= 8) return { rating: 'BBB (IG floor)', cls: 'val-pos' };
+    if (score >= 6) return { rating: 'BB (HY)', cls: 'val-warn' };
+    if (score >= 4) return { rating: 'B', cls: 'val-warn' };
+    if (score >= 2) return { rating: 'CCC', cls: 'val-neg' };
+    return { rating: 'CC/C', cls: 'val-neg' };
+  }
+  const ratingObj = ratingFromMetrics();
+
+  const E = state.isPrivate ? state.eq : state.price * state.shares;
+  const D = s.debt;
+  const T = 1;
+  const rr = (parseFloat(el('wacc_rf').value) || 6.5) / 100;
+  const sigmaE = (state.isPrivate ? (s.equityvol_p || 35) : (s.equityvol || 35)) / 100;
+
+  const mertonOk = D > 0 && E > 0 && sigmaE > 0;
+  let V = E + D, sigmaV = 0, d1_final = 0, d2_final = 0, DD = 0, PD = 0;
+  if (mertonOk) {
+    sigmaV = sigmaE * E / (E + D);
+    let iter = 0;
+    const N = v => {
+      const t = 1 / (1 + 0.2316419 * Math.abs(v));
+      const poly = t * (0.319381530 + t * (-0.356563782 + t * (1.781477937 + t * (-1.821255978 + t * 1.330274429))));
+      const pdf = Math.exp(-v*v/2) / Math.sqrt(2 * Math.PI);
+      return v > 0 ? 1 - pdf * poly : pdf * poly;
+    };
+    for (iter=0; iter<50; iter++) {
+      const d1 = (Math.log(V/D) + (rr + 0.5*sigmaV*sigmaV)*T) / (sigmaV * Math.sqrt(T));
+      const d2 = d1 - sigmaV * Math.sqrt(T);
+      const n1 = N(d1);
+      const sigmaV_new = sigmaE * E / (V * n1);
+      const V_new = E + D * Math.exp(-rr*T) * (N(d2) / n1);
+      if (!isFinite(V_new) || !isFinite(sigmaV_new)) break;
+      if (Math.abs(V_new - V) < 0.01) { V = V_new; sigmaV = sigmaV_new; break; }
+      V = 0.5 * V + 0.5 * V_new;
+      sigmaV = 0.5 * sigmaV + 0.5 * sigmaV_new;
+    }
+    if (isFinite(V) && isFinite(sigmaV) && sigmaV > 0 && V > 0) {
+      d1_final = (Math.log(V/D) + (rr + 0.5*sigmaV*sigmaV)*T) / (sigmaV * Math.sqrt(T));
+      d2_final = d1_final - sigmaV * Math.sqrt(T);
+      DD = (Math.log(V/D) + (rr - 0.5*sigmaV*sigmaV)*T) / (sigmaV * Math.sqrt(T));
+      PD = N(-DD);
+    } else { V = E + D; sigmaV = 0; DD = 0; PD = 1; }
+  }
+
+  el('creditKPI').innerHTML = `
+    <div class="kpi-card"><div class="kpi-label">Implied Credit Rating</div><div class="kpi-val ${ratingObj.cls}">${ratingObj.rating}</div></div>
+    <div class="kpi-card"><div class="kpi-label">Merton Distance to Default</div><div class="kpi-val ${!mertonOk?'val-neutral':DD>2?'val-pos':DD>1?'val-warn':'val-neg'}">${mertonOk?DD.toFixed(2)+'σ':'N/A'}</div></div>
+    <div class="kpi-card"><div class="kpi-label">Merton PD (1Y)</div><div class="kpi-val ${!mertonOk?'val-neutral':PD<0.05?'val-pos':PD<0.15?'val-warn':'val-neg'}">${mertonOk?(PD*100).toFixed(2)+'%':'N/A'}</div></div>
+    <div class="kpi-card"><div class="kpi-label">Implied Asset Value</div><div class="kpi-val">${fmt(V)}</div></div>`;
+
+  el('tbl-credit').innerHTML = `
+    <tr><th>Metric</th><th>Value</th><th>Threshold</th><th>Signal</th></tr>
+    <tr><td>Net Debt / EBITDA</td><td class="num">${x(ndEbitda)}</td><td class="num">&lt; 3.0x</td><td class="${ndEbitda<3?'val-pos':ndEbitda<4?'val-warn':'val-neg'}">${ndEbitda<3?'COMFORTABLE':ndEbitda<4?'TIGHT':'STRESSED'}</td></tr>
+    <tr><td>Total Debt / EBITDA</td><td class="num">${x(tdeEbitda)}</td><td class="num">&lt; 4.0x</td><td class="${tdeEbitda<3?'val-pos':tdeEbitda<4.5?'val-warn':'val-neg'}">${tdeEbitda<3?'LOW':tdeEbitda<4.5?'MODERATE':'HIGH'}</td></tr>
+    <tr><td>Interest Coverage</td><td class="num">${ic.toFixed(2)}x</td><td class="num">&gt; 3.0x</td><td class="${ic>4?'val-pos':ic>2.5?'val-warn':'val-neg'}">${ic>4?'STRONG':ic>2.5?'ADEQUATE':'STRESSED'}</td></tr>
+    <tr><td>EBITDA / Interest</td><td class="num">${ebitdaInterest===Infinity?'∞':ebitdaInterest.toFixed(2)}x</td><td class="num">&gt; 5.0x</td><td class="${ebitdaInterest>6?'val-pos':ebitdaInterest>3?'val-warn':'val-neg'}">${ebitdaInterest>6?'STRONG':ebitdaInterest>3?'ADEQUATE':'STRESSED'}</td></tr>
+    <tr><td>CFO / Debt</td><td class="num">${pct(cfoDebt)}</td><td class="num">&gt; 25%</td><td class="${cfoDebt>0.25?'val-pos':cfoDebt>0.15?'val-warn':'val-neg'}">${cfoDebt>0.25?'STRONG':cfoDebt>0.15?'ADEQUATE':'WEAK'}</td></tr>
+    <tr><td>FFO / Debt</td><td class="num">${pct(ffoDebt)}</td><td class="num">&gt; 25%</td><td class="${ffoDebt>0.25?'val-pos':ffoDebt>0.15?'val-warn':'val-neg'}">${ffoDebt>0.25?'STRONG':ffoDebt>0.15?'ADEQUATE':'WEAK'}</td></tr>
+    <tr><td>Debt / Capital</td><td class="num">${pct(debtCapital)}</td><td class="num">&lt; 50%</td><td class="${debtCapital<0.4?'val-pos':debtCapital<0.6?'val-warn':'val-neg'}">${debtCapital<0.4?'CONSERVATIVE':debtCapital<0.6?'MODERATE':'LEVERAGED'}</td></tr>
+    <tr><td>Debt / Assets</td><td class="num">${pct(debtAssets)}</td><td class="num">&lt; 40%</td><td class="${debtAssets<0.4?'val-pos':debtAssets<0.6?'val-warn':'val-neg'}">${debtAssets<0.4?'CONSERVATIVE':debtAssets<0.6?'MODERATE':'LEVERAGED'}</td></tr>`;
+
+  const covNDE = parseFloat(el('cov_nde').value) || 3.0;
+  const covIC = parseFloat(el('cov_ic').value) || 3.0;
+  const covDC = parseFloat(el('cov_dc').value) || 50;
+  const covTests = [
+    { name: 'Net Debt/EBITDA', max: covNDE, actual: ndEbitda, invert: false },
+    { name: 'Interest Coverage', min: covIC, actual: ic, invert: true },
+    { name: 'Debt/Capital', max: covDC/100, actual: debtCapital, pctMode: true, invert: false }
+  ];
+  let covHtml = '';
+  covTests.forEach(t => {
+    let status, headroom;
+    if (t.invert) {
+      status = t.actual > t.min ? 'PASS' : 'BREACH';
+      headroom = ((t.actual - t.min) / t.min * 100).toFixed(1) + '%';
+    } else {
+      status = t.actual < t.max ? 'PASS' : 'BREACH';
+      headroom = ((t.max - t.actual) / t.max * 100).toFixed(1) + '%';
+    }
+    const statusCls = status === 'PASS' ? 'val-pos' : 'val-neg';
+    const actualDisp = t.pctMode ? pct(t.actual) : x(t.actual);
+    const threshDisp = t.pctMode ? (t.max*100).toFixed(0) + '%' : x(t.max);
+    covHtml += `<tr><td>${t.name}</td><td class="num">${threshDisp}</td><td class="num">${actualDisp}</td><td class="${statusCls}">${status}</td><td class="num">${headroom}</td></tr>`;
+  });
+  el('tbl-covenant').innerHTML = covHtml;
+
+  el('tbl-merton').innerHTML = `
+    <tr><th>Merton Parameter</th><th>Value</th><th>Notes</th></tr>
+    <tr><td>Equity Value (E)</td><td class="num">${fmt(E)}</td><td>${state.isPrivate?'Book Equity':'Market Cap'}</td></tr>
+    <tr><td>Debt (D)</td><td class="num">${fmt(D)}</td><td>Total debt</td></tr>
+    <tr><td>Risk-Free Rate (r)</td><td class="num">${(rr*100).toFixed(2)}%</td><td>From WACC input</td></tr>
+    <tr><td>Equity Volatility (σE)</td><td class="num">${(sigmaE*100).toFixed(1)}%</td><td>Input assumption</td></tr>
+    <tr><td>Time Horizon (T)</td><td class="num">1.00 yr</td><td>Standard PD window</td></tr>
+    <tr style="background:var(--surface)"><td>Implied Asset Value (V)</td><td class="num">${mertonOk?fmt(V):'N/A'}</td><td>${mertonOk?'Solved iteratively':'N/A — requires E>0 and D>0'}</td></tr>
+    <tr style="background:var(--surface)"><td>Implied Asset Vol (σV)</td><td class="num">${mertonOk?(sigmaV*100).toFixed(2)+'%':'N/A'}</td><td>${mertonOk?'Solved iteratively':'N/A'}</td></tr>
+    <tr><td>d1</td><td class="num">${mertonOk?d1_final.toFixed(3):'N/A'}</td><td>BS call option</td></tr>
+    <tr><td>d2</td><td class="num">${mertonOk?d2_final.toFixed(3):'N/A'}</td><td>BS call option</td></tr>
+    <tr style="font-weight:bold; background:var(--primary-light); color:var(--primary)"><td>Distance to Default (DD)</td><td class="num">${mertonOk?DD.toFixed(2)+' σ':'N/A'}</td><td>Formula in commentary</td></tr>
+    <tr style="font-weight:bold;"><td>Probability of Default (1Y)</td><td class="num ${!mertonOk?'val-neutral':PD<0.05?'val-pos':PD<0.15?'val-warn':'val-neg'}">${mertonOk?(PD*100).toFixed(2)+'%':'N/A'}</td><td>EDF = N(−DD)</td></tr>`;
+
+  let txt = `<p><b>Credit Rating & Distress Assessment.</b> ${cname()} maps to an <b>implied ${ratingObj.rating}</b> rating. `;
+  txt += `Key ratios: Net Debt/EBITDA <b>${x(ndEbitda)}</b>, Interest Coverage <b>${ic.toFixed(1)}x</b>, CFO/Debt <b>${pct(cfoDebt)}</b>. `;
+  if (ratingObj.rating.includes('AAA') || ratingObj.rating === 'A') txt += `<b>Investment grade with strong fundamentals</b> — significant financial flexibility.`;
+  else if (ratingObj.rating.includes('BBB')) txt += `At the <b>investment grade floor</b> — acceptable but with limited buffer.`;
+  else if (ratingObj.rating === 'BB' || ratingObj.rating === 'B') txt += `<b>Below investment grade (HY)</b> — elevated credit risk.`;
+  else txt += `<b>Speculative or distressed</b> — significant refinancing risk.`;
+  txt += `</p>`;
+
+  if (mertonOk) {
+    txt += `<p><b>Merton Distance-to-Default.</b> The Merton structural model treats equity as a call option on firm assets. Distance to Default <b>${DD.toFixed(2)}σ</b>, 1Y PD <b>${(PD*100).toFixed(2)}%</b>. `;
+    if (DD > 3) txt += `DD > 3 is typically associated with investment-grade credit.`;
+    else if (DD > 1.5) txt += `DD 1.5-3 is consistent with high-yield credit.`;
+    else txt += `<b>Warning: DD < 1.5</b> signals materially elevated default risk.`;
+    txt += `</p>`;
+  } else {
+    txt += `<p><b>Merton Distance-to-Default.</b> Not applicable: model requires positive equity value and positive interest-bearing debt. ${D <= 0 ? 'Company has no debt (D = 0) — default risk via Merton is nil, but other credit metrics still apply.' : 'Equity value is zero or negative — see balance sheet warnings.'}</p>`;
+  }
+  el('ai-credit').innerHTML = txt;
+}
+
+function runValuationExtras(r) {
+  const d0 = parseFloat(el('ddm_d0').value) || 0;
+  const ke = (parseFloat(el('ddm_ke').value) || 13) / 100;
+  const g1 = (parseFloat(el('ddm_g1').value) || 8) / 100;
+  const N = parseInt(el('ddm_n').value) || 5;
+  const g2 = (parseFloat(el('ddm_g2').value) || 3) / 100;
+
+  let gordonV = 0, twoStageV = 0, hModelV = 0;
+  if (ke > g2) {
+    gordonV = d0 * (1 + g2) / (ke - g2);
+    let pvHigh = 0;
+    for (let t=1; t<=N; t++) {
+      const dt = d0 * Math.pow(1+g1, t);
+      pvHigh += dt / Math.pow(1+ke, t);
+    }
+    const dN = d0 * Math.pow(1+g1, N);
+    const terminal = dN * (1+g2) / (ke - g2);
+    const pvTerminal = terminal / Math.pow(1+ke, N);
+    twoStageV = pvHigh + pvTerminal;
+    const H = N / 2;
+    hModelV = (d0 * (1+g2) + d0 * H * (g1 - g2)) / (ke - g2);
+  }
+  state.ddmAvg = (gordonV + twoStageV + hModelV) / 3;
+
+  el('tbl-ddm').innerHTML = `
+    <tr><th>DDM Method</th><th>Value</th><th>Formula</th></tr>
+    <tr><td>Gordon Growth</td><td class="num">${fmtD(gordonV)}</td><td style="font-size:9px">D1 / (Ke − g2)</td></tr>
+    <tr><td>Two-Stage DDM</td><td class="num">${fmtD(twoStageV)}</td><td style="font-size:9px">PV(N yrs @ g1) + PV(TV @ g2)</td></tr>
+    <tr><td>H-Model</td><td class="num">${fmtD(hModelV)}</td><td style="font-size:9px">[D0(1+g2) + D0·H·(g1−g2)] / (Ke−g2)</td></tr>
+    <tr style="background:var(--surface); font-weight:bold;"><td>Current Price</td><td class="num">${state.isPrivate?'N/A':fmtD(state.price)}</td><td>${state.isPrivate?'Private':'Market'}</td></tr>
+    <tr style="background:var(--primary-light); color:var(--primary); font-weight:bold;"><td>DDM Average Intrinsic</td><td class="num">${fmtD(state.ddmAvg)}</td><td>Average of 3 methods</td></tr>`;
+
+  const lines = (el('in_precedent').value || '').trim().split('\n').filter(l => l.trim());
+  const deals = [];
+  lines.forEach(l => {
+    const p = l.split(',').map(x => x.trim());
+    if (p.length >= 4) {
+      const ev = parseFloat(p[1]), rev = parseFloat(p[2]), prem = parseFloat(p[3]);
+      if (isFinite(ev) && isFinite(rev)) deals.push({ name: p[0], evEbitda: ev, evRev: rev, premium: isFinite(prem) ? prem : 0 });
+    }
+  });
+  state.precedentImplied = null;
+  if (deals.length > 0) {
+    const evs = deals.map(d=>d.evEbitda).sort((a,b)=>a-b);
+    const revs = deals.map(d=>d.evRev).sort((a,b)=>a-b);
+    const prems = deals.map(d=>d.premium).sort((a,b)=>a-b);
+    const medEV = evs[Math.floor(evs.length/2)];
+    const medRev = revs[Math.floor(revs.length/2)];
+    const medPrem = prems[Math.floor(prems.length/2)];
+    const impliedEV = medEV * r.ebitda;
+    const impliedEq = impliedEV - (state.debt - state.cash);
+    const illiqAdj = state.isPrivate ? impliedEq * (1 - state.illiq/100) : impliedEq;
+    state.precedentImplied = state.isPrivate ? illiqAdj : (state.shares > 0 ? illiqAdj / state.shares : 0);
+
+    let html = '<tr><th>Deal</th><th>EV/EBITDA</th><th>EV/Revenue</th><th>Premium %</th></tr>';
+    deals.forEach(d => {
+      html += `<tr><td>${d.name}</td><td class="num">${x(d.evEbitda)}</td><td class="num">${x(d.evRev)}</td><td class="num">${d.premium}%</td></tr>`;
+    });
+    html += `<tr style="background:var(--surface); font-weight:bold;"><td>Median</td><td class="num">${x(medEV)}</td><td class="num">${x(medRev)}</td><td class="num">${medPrem}%</td></tr>`;
+    html += `<tr style="background:var(--primary-light); color:var(--primary); font-weight:bold;"><td>Implied Target EV</td><td class="num">${fmt(impliedEV)}</td><td colspan="2">Median EV/EBITDA × Target EBITDA</td></tr>`;
+    html += `<tr style="font-weight:bold;"><td>Implied Equity Value</td><td class="num">${fmt(impliedEq)}</td><td colspan="2">EV − Net Debt</td></tr>`;
+    if (state.isPrivate) {
+      html += `<tr style="background:var(--primary-light); color:var(--primary); font-weight:bold;"><td>After Illiquidity Discount (${state.illiq}%)</td><td class="num">${fmt(illiqAdj)}</td><td colspan="2">Private M&A fair value</td></tr>`;
+    } else if (state.shares > 0) {
+      html += `<tr style="background:var(--primary-light); color:var(--primary); font-weight:bold;"><td>Implied Value / Share</td><td class="num">${(illiqAdj/state.shares).toFixed(2)}</td><td colspan="2">vs current ${state.price.toFixed(2)}</td></tr>`;
+    }
+    el('tbl-precedent').innerHTML = html;
+  } else {
+    el('tbl-precedent').innerHTML = '<tr><td>Enter transaction data in CSV format above</td></tr>';
+  }
+}
+
+// ============ NEW: CONSOLIDATED VALUATION SUMMARY ============
+function runValuationSummary(r) {
+  const dcf = calcDCF();
+  const isPriv = state.isPrivate;
+
+  const methods = [];
+
+  // 1. DCF Base
+  if (dcf) {
+    const dcfVal = isPriv ? dcf.adjustedEq : dcf.vps;
+    if (dcfVal > 0) methods.push({ name: 'DCF Base Case', val: dcfVal, w: (state.w_dcf || 40), note: isPriv ? 'After illiquidity discount' : 'Intrinsic per share' });
+  }
+
+  // 2. Comps EV/EBITDA
+  if (state.medEV && r.ebitda > 0) {
+    const impliedEV = state.medEV * r.ebitda;
+    const impliedEq = impliedEV - (state.debt - state.cash);
+    const adjEq = isPriv ? impliedEq * (1 - state.illiq/100) : impliedEq;
+    const vps = isPriv ? adjEq : (state.shares > 0 ? adjEq / state.shares : 0);
+    if (vps > 0) methods.push({ name: 'Comps EV/EBITDA', val: vps, w: (state.w_ev || 20), note: `Peer median ${state.medEV.toFixed(2)}x` });
+  }
+
+  // 3. Comps P/E (public only)
+  if (!isPriv && state.medPE && r.eps > 0) {
+    const vps = state.medPE * r.eps;
+    if (vps > 0) methods.push({ name: 'Comps P/E', val: vps, w: (state.w_pe || 15), note: `Peer median ${state.medPE.toFixed(2)}x` });
+  }
+
+  // 4. DDM Average (public only)
+  if (!isPriv && state.ddmAvg && state.ddmAvg > 0) {
+    methods.push({ name: 'DDM Average', val: state.ddmAvg, w: (state.w_ddm || 15), note: 'Gordon + Two-Stage + H-Model' });
+  }
+
+  // 5. Precedent
+  if (state.precedentImplied && state.precedentImplied > 0) {
+    methods.push({ name: 'Precedent Transactions', val: state.precedentImplied, w: (state.w_prec || 10), note: 'M&A deal multiples' });
+  }
+
+  if (methods.length === 0) {
+    el('tbl-valuation-summary').innerHTML = '<tr><td>No valuation methods available — ensure sufficient data is entered</td></tr>';
+    return;
+  }
+
+  // Normalize weights
+  const totalW = methods.reduce((a,b) => a + b.w, 0);
+  const normMethods = methods.map(m => ({...m, wNorm: totalW > 0 ? m.w / totalW : 1/methods.length }));
+  const weightedAvg = normMethods.reduce((a,m) => a + m.val * m.wNorm, 0);
+
+  const values = methods.map(m => m.val);
+  const minVal = Math.min(...values);
+  const maxVal = Math.max(...values);
+  const avgVal = values.reduce((a,b)=>a+b,0)/values.length;
+  const dispersion = avgVal > 0 ? (maxVal - minVal) / avgVal : 0;
+
+  let confidence, confClass;
+  if (dispersion < 0.20) { confidence = 'HIGH'; confClass = 'val-pos'; }
+  else if (dispersion < 0.40) { confidence = 'MEDIUM'; confClass = 'val-warn'; }
+  else { confidence = 'LOW'; confClass = 'val-neg'; }
+
+  // Build table
+  let html = `<tr><th>Method</th><th>Value</th><th>Weight</th><th>Weighted Contribution</th><th>Notes</th></tr>`;
+  normMethods.forEach(m => {
+    html += `<tr>
+      <td>${m.name}</td>
+      <td class="num">${isPriv ? fmt(m.val) : fmtD(m.val)}</td>
+      <td class="num">${(m.wNorm*100).toFixed(1)}%</td>
+      <td class="num">${isPriv ? fmt(m.val*m.wNorm) : fmtD(m.val*m.wNorm)}</td>
+      <td style="font-size:9px; color:var(--text-muted);">${m.note}</td>
+    </tr>`;
+  });
+  html += `<tr style="background:var(--primary-light); color:var(--primary); font-weight:bold;">
+    <td>WEIGHTED AVERAGE ${isPriv?'EQUITY VALUE':'TARGET PRICE'}</td>
+    <td class="num">${isPriv ? fmt(weightedAvg) : fmtD(weightedAvg)}</td>
+    <td class="num">100.0%</td>
+    <td class="num">${isPriv ? fmt(weightedAvg) : fmtD(weightedAvg)}</td>
+    <td style="font-size:9px;">Consolidated estimate</td>
+  </tr>`;
+  html += `<tr style="background:var(--surface);"><td colspan="2">Range (Min – Max)</td><td colspan="3" class="num">${isPriv ? fmt(minVal)+' – '+fmt(maxVal) : fmtD(minVal)+' – '+fmtD(maxVal)}</td></tr>`;
+  html += `<tr style="background:var(--surface);"><td colspan="2">Dispersion (Max−Min)/Avg</td><td colspan="3" class="num ${confClass}">${(dispersion*100).toFixed(1)}% — Confidence: ${confidence}</td></tr>`;
+  if (!isPriv && state.price > 0) {
+    const upside = (weightedAvg / state.price - 1) * 100;
+    html += `<tr style="background:${upside>=0?'#ecfdf5':'#fef2f2'}; font-weight:bold;"><td colspan="2">Implied Upside vs Current Price (${state.price.toFixed(2)})</td><td colspan="3" class="num ${upside>=0?'val-pos':'val-neg'}">${upside>=0?'+':''}${upside.toFixed(1)}%</td></tr>`;
+  }
+  el('tbl-valuation-summary').innerHTML = html;
+
+  state.weightedTarget = weightedAvg;
+  state.confidence = confidence;
+  state.dispersion = dispersion;
+}
+
+// BREAKEVEN
+function runBreakeven(r) {
+  const s = state;
+  const varCogs = (parseFloat(el('be_var_cogs').value) || 80) / 100;
+  const varOpex = (parseFloat(el('be_var_opex').value) || 40) / 100;
+  const variableCosts = s.cogs * varCogs + s.opex * varOpex;
+  const fixedCosts = s.cogs * (1 - varCogs) + s.opex * (1 - varOpex);
+  const contribMargin = s.revenue - variableCosts;
+  const cmRatio = s.revenue > 0 ? contribMargin / s.revenue : 0;
+  const breakevenRev = cmRatio > 0 ? fixedCosts / cmRatio : 0;
+  const marginSafety = s.revenue > 0 ? (s.revenue - breakevenRev) / s.revenue : 0;
+  const dol = r.ebit > 0 ? contribMargin / r.ebit : 0;
+  const dfl = r.ebt > 0 ? r.ebit / r.ebt : 0;
+  const dtl = dol * dfl;
+
+  el('tbl-leverage-deep').innerHTML = `
+    <tr><th>Metric</th><th>Value</th><th>Interpretation</th></tr>
+    <tr><td>Variable Costs</td><td class="num">${fmt(variableCosts)}</td><td>COGS×${(varCogs*100).toFixed(0)}% + Opex×${(varOpex*100).toFixed(0)}%</td></tr>
+    <tr><td>Fixed Costs</td><td class="num">${fmt(fixedCosts)}</td><td>Contribution margin offset</td></tr>
+    <tr><td>Contribution Margin</td><td class="num">${fmt(contribMargin)}</td><td>Revenue − Variable costs</td></tr>
+    <tr><td>CM Ratio</td><td class="num">${pct(cmRatio)}</td><td>% of each revenue dollar that covers fixed costs</td></tr>
+    <tr style="background:var(--primary-light); font-weight:bold;"><td>Breakeven Revenue</td><td class="num">${fmt(breakevenRev)}</td><td>Fixed / CM ratio</td></tr>
+    <tr style="background:var(--surface);"><td>Margin of Safety</td><td class="num ${marginSafety>0.2?'val-pos':marginSafety>0?'val-warn':'val-neg'}">${pct(marginSafety)}</td><td>Revenue decline before loss</td></tr>
+    <tr><td>DOL (Degree of Operating Leverage)</td><td class="num">${dol.toFixed(2)}x</td><td>Each 1% Rev growth → ${dol.toFixed(2)}% EBIT growth</td></tr>
+    <tr><td>DFL (Degree of Financial Leverage)</td><td class="num">${dfl.toFixed(2)}x</td><td>Each 1% EBIT → ${dfl.toFixed(2)}% Net Income</td></tr>
+    <tr style="font-weight:bold; background:var(--primary-light); color:var(--primary);"><td>DTL (Total Leverage)</td><td class="num">${dtl.toFixed(2)}x</td><td>Each 1% Rev → ${dtl.toFixed(2)}% EPS</td></tr>`;
+
+  let txt = `<p><b>Breakeven & Leverage Analysis.</b> Based on cost structure (COGS ${(varCogs*100).toFixed(0)}% variable, Opex ${(varOpex*100).toFixed(0)}% variable), breakeven revenue is <b>${fmt(breakevenRev)}</b> — Margin of Safety <b>${pct(marginSafety)}</b>. `;
+  if (marginSafety > 0.3) txt += `Comfortable — the company can withstand a 30%+ revenue shock before turning unprofitable.`;
+  else if (marginSafety > 0.15) txt += `Moderate cushion; can withstand ~${(marginSafety*100).toFixed(0)}% revenue decline before losses.`;
+  else if (marginSafety > 0) txt += `<b>Thin margin of safety</b> — a ${(marginSafety*100).toFixed(0)}% revenue shock would push to breakeven.`;
+  else txt += `<b>Currently below breakeven</b> — loss-making, requires cost restructuring or revenue growth.`;
+  txt += `</p>`;
+
+  txt += `<p><b>Leverage Amplification.</b> DOL <b>${dol.toFixed(2)}x</b> (each 1% revenue change → ${dol.toFixed(2)}% EBIT change). Combined with DFL <b>${dfl.toFixed(2)}x</b>, DTL <b>${dtl.toFixed(2)}x</b> amplifies each 1% revenue change to ${dtl.toFixed(2)}% EPS change. `;
+  if (dtl > 3) txt += `<b>High total leverage</b> — small revenue changes drive large EPS swings. Commands higher cost of equity and wider valuation ranges.`;
+  else if (dtl > 1.5) txt += `Moderate leverage — amplification is material but manageable.`;
+  else txt += `Low leverage profile — earnings relatively stable through cycles.`;
+  txt += `</p>`;
+  el('ai-leverage-deep').innerHTML = txt;
+}
+
+function mulberry32(seed) {
+  return function() {
+    let t = seed += 0x6D2B79F5;
+    t = Math.imul(t ^ t >>> 15, t | 1);
+    t ^= t + Math.imul(t ^ t >>> 7, t | 61);
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+function seededRandn(rng) {
+  let u = 0, v = 0;
+  while(u === 0) u = rng();
+  while(v === 0) v = rng();
+  return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+}
+
+function runMC() {
+  if(!el('mc_gstd')) return;
+  const s = state;
+  const seed = parseInt(el('mc_seed').value) || 42;
+  const rng = mulberry32(seed);
+  const gBase = [1,2,3,4,5].map(i => (parseFloat(el('d_g'+i).value)||0)/100);
+  const baseGrowth = gBase.reduce((a,b)=>a+b,0)/5;
+  const baseMargin = s.revenue > 0 ? (s.revenue-s.cogs-s.opex-s.da)/s.revenue : 0.2;
+  const baseWacc = (parseFloat(el('d_wacc').value)||0)/100;
+  const baseTg = (parseFloat(el('d_tg').value)||0)/100;
+  const gStd = (parseFloat(el('mc_gstd').value)||3)/100;
+  const mStd = (parseFloat(el('mc_mstd').value)||2)/100;
+  const wStd = (parseFloat(el('mc_wstd').value)||1)/100;
+  const tStd = (parseFloat(el('mc_tstd').value)||0.5)/100;
+
+  el('mc_gmean').innerText = (baseGrowth*100).toFixed(2)+'%';
+  el('mc_mmean').innerText = (baseMargin*100).toFixed(2)+'%';
+  el('mc_wmean').innerText = (baseWacc*100).toFixed(2)+'%';
+  el('mc_tmean').innerText = (baseTg*100).toFixed(2)+'%';
+  el('mcSeedDisplay').innerText = `· Seed: ${seed} (deterministic)`;
+
+  const taxRate = s.tax/100, daR = s.revenue > 0 ? s.da/s.revenue : 0.05, capexR = 0.06, wcR = 0.02;
+  const results = [];
+  for (let i=0; i<1000; i++) {
+    const g = baseGrowth + seededRandn(rng)*gStd;
+    const m = Math.max(0.01, baseMargin + seededRandn(rng)*mStd);
+    const w = Math.max(baseTg + 0.005, baseWacc + seededRandn(rng)*wStd);
+    const tg = baseTg + seededRandn(rng)*tStd;
+    const tgEff = Math.min(tg, w - 0.005);
+    let rv = s.revenue, pvSum = 0, lastF = 0;
+    for(let t=1; t<=5; t++) {
+      rv *= (1 + g);
+      const ebit = rv * m, nopat = ebit * (1 - taxRate);
+      const fcff = nopat + rv*daR - rv*capexR - rv*wcR;
+      pvSum += fcff / Math.pow(1 + w, t);
+      lastF = fcff;
+    }
+    const tv = lastF * (1 + tgEff) / (w - tgEff);
+    const pvTV = tv / Math.pow(1 + w, 5);
+    const ev = pvSum + pvTV;
+    const eq = ev - (s.debt - s.cash);
+    const vps = state.isPrivate ? eq : (s.shares > 0 ? eq/s.shares : 0);
+    if(isFinite(vps) && vps > 0) results.push(vps);
+  }
+  results.sort((a,b)=>a-b);
+  if (results.length === 0) {
+    el('mcKPI').innerHTML = `<div class="kpi-card" style="grid-column:1/-1;"><div class="kpi-label">Monte Carlo</div><div class="kpi-val val-neg" style="font-size:12px;">No valid simulation paths — equity/FCFF negative or WACC ≤ terminal growth. Check your inputs.</div></div>`;
+    el('tbl-mc').innerHTML = '<tr><td>No valid simulation results.</td></tr>';
+    if (charts.mc) { charts.mc.destroy(); charts.mc = null; }
+    if (charts.ff) { charts.ff.destroy(); charts.ff = null; }
+    return;
+  }
+  const pctile = p => results[Math.floor(results.length * p)] || 0;
+  const p10 = pctile(0.10), p25 = pctile(0.25), p50 = pctile(0.50), p75 = pctile(0.75), p90 = pctile(0.90);
+  const mean = results.reduce((a,b)=>a+b,0)/results.length;
+  const currentVal = state.isPrivate ? state.eq : state.price;
+  const probUpside = results.filter(v => v > currentVal).length / results.length;
+
+  el('mcKPI').innerHTML = `
+    <div class="kpi-card"><div class="kpi-label">P10 (Downside)</div><div class="kpi-val val-neg">${state.isPrivate?fmt(p10):p10.toFixed(2)}</div></div>
+    <div class="kpi-card"><div class="kpi-label">P50 (Median)</div><div class="kpi-val">${state.isPrivate?fmt(p50):p50.toFixed(2)}</div></div>
+    <div class="kpi-card"><div class="kpi-label">P90 (Upside)</div><div class="kpi-val val-pos">${state.isPrivate?fmt(p90):p90.toFixed(2)}</div></div>
+    <div class="kpi-card"><div class="kpi-label">${state.isPrivate?'Prob. > Book Eq':'Prob. of Upside'}</div><div class="kpi-val ${probUpside>0.5?'val-pos':'val-neg'}">${(probUpside*100).toFixed(1)}%</div></div>`;
+
+  const bins = 25;
+  const min = results[0], max = results[results.length-1];
+  const binSize = (max - min) / bins;
+  const counts = new Array(bins).fill(0);
+  const labels = [];
+  for (let i=0; i<bins; i++) labels.push((min + binSize*i + binSize/2).toFixed(state.isPrivate?0:1));
+  results.forEach(v => { const idx = Math.min(bins-1, Math.floor((v - min) / binSize)); counts[idx]++; });
+
+  const ctx = el('mcChart').getContext('2d');
+  if (charts.mc) charts.mc.destroy();
+  charts.mc = mkChart(ctx, { type:'bar', data:{ labels, datasets:[{ label:'Frequency', data: counts, backgroundColor: labels.map((_,i) => { const m = Number(labels[i]); return m >= currentVal*1.1 ? '#047857' : m <= currentVal*0.9 ? '#b91c1c' : '#475569'; }), borderWidth:0 }] }, options:{ responsive:true, maintainAspectRatio:false, plugins:{ legend:{display:false} }, scales:{ y:{ beginAtZero:true }, x:{ ticks:{ maxTicksLimit:10, font:{size:9} } } } } });
+
+  const r = calc();
+  const dcf = calcDCF();
+  const baseDCF = dcf ? (state.isPrivate ? dcf.eq : dcf.vps) : p50;
+  const peerImpliedEV = state.medEV && r.ebitda > 0 ? state.medEV * r.ebitda : null;
+  const peerImpliedEq = peerImpliedEV !== null ? peerImpliedEV - (state.debt - state.cash) : null;
+  const peerImpliedVPS = peerImpliedEq !== null ? (state.isPrivate ? peerImpliedEq * (1 - state.illiq/100) : (state.shares > 0 ? peerImpliedEq / state.shares : 0)) : null;
+  const peImpliedVPS = (!state.isPrivate && state.medPE && r.eps > 0) ? state.medPE * r.eps : null;
+  const ddmD0 = parseFloat(el('ddm_d0').value) || 0;
+  const ddmKe = (parseFloat(el('ddm_ke').value) || 13) / 100;
+  const ddmG2 = (parseFloat(el('ddm_g2').value) || 3) / 100;
+  const ddmV = (!state.isPrivate && ddmKe > ddmG2 && ddmD0 > 0) ? ddmD0 * (1+ddmG2) / (ddmKe - ddmG2) : null;
+  const weightedAvg = state.weightedTarget;
+
+  const ffData = [
+    { label: 'MC DCF P10-P90', data: [{x:[p10, p90], y:'MC DCF Range'}], backgroundColor:'rgba(0,45,114,0.35)' },
+    { label: 'Base DCF', data: [{x:[baseDCF*0.97, baseDCF*1.03], y:'Base DCF'}], backgroundColor:'rgba(4,120,87,0.6)' }
+  ];
+  if (peerImpliedVPS && isFinite(peerImpliedVPS) && peerImpliedVPS > 0) {
+    ffData.push({ label: 'Peer EV/EBITDA', data: [{x:[peerImpliedVPS*0.97, peerImpliedVPS*1.03], y:'Peer EV/EBITDA'}], backgroundColor:'rgba(180,83,9,0.6)' });
+  }
+  if (peImpliedVPS && isFinite(peImpliedVPS) && peImpliedVPS > 0) {
+    ffData.push({ label: 'Peer P/E', data: [{x:[peImpliedVPS*0.97, peImpliedVPS*1.03], y:'Peer P/E'}], backgroundColor:'rgba(124,58,237,0.6)' });
+  }
+  if (ddmV && isFinite(ddmV) && ddmV > 0) {
+    ffData.push({ label: 'DDM Gordon', data: [{x:[ddmV*0.97, ddmV*1.03], y:'DDM Gordon'}], backgroundColor:'rgba(6,182,212,0.6)' });
+  }
+  if (weightedAvg && isFinite(weightedAvg) && weightedAvg > 0) {
+    ffData.push({ label: 'Weighted Target', data: [{x:[weightedAvg*0.97, weightedAvg*1.03], y:'Weighted Target'}], backgroundColor:'rgba(0,45,114,0.9)' });
+  }
+  ffData.push({ label: state.isPrivate?'Book Equity':'Current Price', data:[{x:[currentVal*0.97, currentVal*1.03], y: state.isPrivate?'Book Equity':'Current Price'}], backgroundColor:'rgba(185,28,28,0.75)' });
+
+  const ffCtx = el('ffChart').getContext('2d');
+  if (charts.ff) charts.ff.destroy();
+  charts.ff = mkChart(ffCtx, { type:'bar', data:{ datasets: ffData }, options:{ indexAxis:'y', responsive:true, maintainAspectRatio:false, plugins:{ legend:{position:'bottom', labels:{font:{size:9}}} }, scales:{ x:{ ticks:{font:{size:9}} }, y:{ ticks:{font:{size:10}} } } } });
+
+  el('tbl-mc').innerHTML = `
+    <tr><th>Percentile</th><th>Value</th><th>Interpretation</th></tr>
+    <tr><td>P10 (Worst 10%)</td><td class="num val-neg">${state.isPrivate?fmt(p10):p10.toFixed(2)}</td><td>Bear scenario floor</td></tr>
+    <tr><td>P25</td><td class="num">${state.isPrivate?fmt(p25):p25.toFixed(2)}</td><td>Lower quartile</td></tr>
+    <tr style="background:var(--surface)"><td><b>P50 (Median)</b></td><td class="num"><b>${state.isPrivate?fmt(p50):p50.toFixed(2)}</b></td><td>Most likely value</td></tr>
+    <tr><td>P75</td><td class="num">${state.isPrivate?fmt(p75):p75.toFixed(2)}</td><td>Upper quartile</td></tr>
+    <tr><td>P90 (Best 10%)</td><td class="num val-pos">${state.isPrivate?fmt(p90):p90.toFixed(2)}</td><td>Bull scenario ceiling</td></tr>
+    <tr style="font-weight:bold; background:var(--primary-light); color:var(--primary)"><td>Mean (Expected Value)</td><td class="num">${state.isPrivate?fmt(mean):mean.toFixed(2)}</td><td>Probability-weighted</td></tr>`;
+}
+
+// ============ NEW: MODEL AUDIT ============
+function runAudit() {
+  if (!el('auditKPI')) return;
+  const s = state;
+  const r = calc();
+  const wacc = calcWACC();
+  const dcf = calcDCF();
+
+  const findings = [];
+
+  // === 1. Balance Sheet Integrity ===
+  if (s.totalliab > 0) {
+    const diff = Math.abs(s.ta - (s.totalliab + s.eq));
+    if (diff > 10) findings.push({ sev:'red', cat:'Balance Sheet', msg:`BS out of balance: TA (${fmt(s.ta)}) ≠ TL+Eq (${fmt(s.totalliab + s.eq)}). Diff: ${fmt(diff)}. Fix inputs.` });
+  }
+  if (s.ta < r.ca && s.ta > 0) findings.push({ sev:'red', cat:'Balance Sheet', msg:`Total Assets (${fmt(s.ta)}) < Current Assets (${fmt(r.ca)}). Impossible - check inputs.` });
+  if (s.eq < 0) findings.push({ sev:'red', cat:'Balance Sheet', msg:`Negative Total Equity (${fmt(s.eq)}) - insolvent technical balance sheet. Verify inputs.` });
+
+  // === 2. WACC Sanity ===
+  const rf = (parseFloat(el('wacc_rf').value) || 6.5) / 100;
+  if (wacc < rf) findings.push({ sev:'red', cat:'WACC', msg:`WACC (${pct(wacc)}) < Risk-Free Rate (${pct(rf)}). A company should not have cost of capital below risk-free. Recheck beta, CRP.` });
+  const beta = parseFloat(el('wacc_beta').value) || 1.2;
+  if (beta > 2.5) findings.push({ sev:'yellow', cat:'WACC', msg:`Beta ${beta.toFixed(2)} > 2.5 - unusually high systematic risk. Verify from regression or peer median.` });
+  if (beta < 0.5) findings.push({ sev:'yellow', cat:'WACC', msg:`Beta ${beta.toFixed(2)} < 0.5 - unrealistically low. Even utilities typically 0.7-1.0.` });
+
+  // === 3. Terminal Growth ===
+  const tg = (parseFloat(el('d_tg').value) || 2.5) / 100;
+  if (tg > 0.05) findings.push({ sev:'yellow', cat:'DCF', msg:`Terminal Growth ${pct(tg)} > 5% (above long-term nominal GDP). Long-term growth cannot perpetually exceed GDP. Reconsider.` });
+  if (tg > wacc) findings.push({ sev:'red', cat:'DCF', msg:`Terminal Growth ${pct(tg)} > WACC ${pct(wacc)}. Mathematically invalid - Gordon model breaks. Fix immediately.` });
+
+  // === 4. Growth Assumptions ===
+  const g1 = (parseFloat(el('d_g1').value) || 10) / 100;
+  if (g1 > 0.30) findings.push({ sev:'yellow', cat:'DCF', msg:`Y1 Growth ${pct(g1)} > 30% - aggressive unless supported by identifiable catalysts (new product, M&A). Justify explicitly.` });
+  const avgG = [1,2,3,4,5].map(i => (parseFloat(el('d_g'+i).value)||0)/100).reduce((a,b)=>a+b,0)/5;
+  if (avgG > 0.20 && getInd().name !== 'Technology') findings.push({ sev:'yellow', cat:'DCF', msg:`Average 5Y growth ${pct(avgG)} > 20% in ${getInd().name} sector - above typical industry. Verify against historical CAGR.` });
+
+  // === 5. Margins & Profitability ===
+  if (r.gm < 0) findings.push({ sev:'red', cat:'Income Statement', msg:`Gross Margin ${pct(r.gm)} is negative - COGS exceeds Revenue. Loss-making from core operations.` });
+  if (r.net < 0) findings.push({ sev:'yellow', cat:'Income Statement', msg:`Net Income ${fmt(r.net)} negative - loss-making. DCF assumes positive FCFF; verify terminal assumptions.` });
+  if (r.ebitda < 0) findings.push({ sev:'red', cat:'Income Statement', msg:`EBITDA negative - cannot service debt or fund operations internally.` });
+  if (r.ebitMargin > 0.5) findings.push({ sev:'yellow', cat:'Income Statement', msg:`Operating Margin ${pct(r.ebitMargin)} > 50% - unusually high. Verify Opex capture is complete.` });
+
+  // === 6. Leverage & Coverage ===
+  if (r.de > 3) findings.push({ sev:'red', cat:'Leverage', msg:`DER ${x(r.de)} > 3x - highly leveraged. Verify debt includes all interest-bearing obligations.` });
+  if (r.ic < 1.5 && s.interest > 0) findings.push({ sev:'red', cat:'Leverage', msg:`Interest Coverage ${x(r.ic)} < 1.5x - distress territory. Verify interest expense captures full debt cost.` });
+  if (r.ndEbitda > 5) findings.push({ sev:'red', cat:'Leverage', msg:`Net Debt/EBITDA ${x(r.ndEbitda)} > 5x - elevated refinancing risk.` });
+  if (r.cr < 0.8) findings.push({ sev:'yellow', cat:'Liquidity', msg:`Current Ratio ${x(r.cr)} < 0.8 - potential short-term liquidity stress.` });
+
+  // === 7. Working Capital ===
+  if (r.dso > 90) findings.push({ sev:'yellow', cat:'Working Capital', msg:`DSO ${r.dso.toFixed(0)} days > 90 - slow collections. Potential bad debt exposure or aggressive revenue recognition.` });
+  if (r.dio > 180) findings.push({ sev:'yellow', cat:'Working Capital', msg:`DIO ${r.dio.toFixed(0)} days > 180 - slow-moving inventory. Potential obsolescence risk.` });
+  if (r.dpo > 180) findings.push({ sev:'yellow', cat:'Working Capital', msg:`DPO ${r.dpo.toFixed(0)} days > 180 - stretching suppliers. Potential going-concern concern for supply chain.` });
+  if (r.ccc > 120) findings.push({ sev:'yellow', cat:'Working Capital', msg:`CCC ${r.ccc.toFixed(0)} days > 120 - capital tied up in operational cycle. Cash flow strain.` });
+
+  // === 8. Valuation Cross-Check ===
+  if (state.weightedTarget && state.dispersion !== undefined) {
+    if (state.dispersion > 0.5) {
+      findings.push({ sev:'yellow', cat:'Valuation', msg:`Dispersion across valuation methods ${(state.dispersion*100).toFixed(0)}% - wide range. Methods disagree materially. Review weakest assumptions before finalizing.` });
+    }
+    if (state.confidence === 'LOW') {
+      findings.push({ sev:'yellow', cat:'Valuation', msg:`Low confidence level based on wide dispersion. Consider anchoring target on single most-reliable method instead of weighted average.` });
+    }
+  }
+  if (dcf && dcf.vps < 0) findings.push({ sev:'red', cat:'DCF', msg:`DCF intrinsic value negative (${dcf.vps.toFixed(2)}) - model suggests equity worthless. Verify cash flow forecasts.` });
+
+  // === 9. Market Cap vs Book ===
+  if (!state.isPrivate && r.pb > 10) findings.push({ sev:'yellow', cat:'Valuation', msg:`P/B > 10x - market value far exceeds book. Verify book equity reflects full tangible assets.` });
+  if (!state.isPrivate && r.pe > 0 && r.pe < 5) findings.push({ sev:'yellow', cat:'Valuation', msg:`P/E < 5x - unusually low. Either deep value or market pricing severe risk. Verify earnings quality.` });
+  if (!state.isPrivate && r.pe > 60) findings.push({ sev:'yellow', cat:'Valuation', msg:`P/E > 60x - growth-heavy valuation. Requires sustained above-market growth to justify.` });
+
+  // === 10. Private-Specific ===
+  if (state.isPrivate) {
+    const illiq = state.illiq || 25;
+    if (illiq < 15) findings.push({ sev:'yellow', cat:'Private', msg:`Illiquidity discount ${illiq}% < 15% - below typical M&A range. Most private deals use 20-30% discount.` });
+    if (illiq > 40) findings.push({ sev:'yellow', cat:'Private', msg:`Illiquidity discount ${illiq}% > 40% - aggressive. Verify marketability analysis supports this level.` });
+    if (s.shares === 0 && state.price === 0) findings.push({ sev:'info', cat:'Private', msg:`Private mode active - market-based metrics (P/E, P/B, EPS) not available. Valuation rests on DCF + transaction comps.` });
+  }
+
+  // === 11. Prior Year ===
+  if (!s.priorwc) findings.push({ sev:'info', cat:'CFO Proxy', msg:`Prior NWC not provided - CFO proxy uses ΔNWC=0 (simplified). Enter prior NWC for more accurate QoE.` });
+  if (s.b_prior_rev === 0) findings.push({ sev:'yellow', cat:'Beneish', msg:`Prior Revenue = 0 - Beneish M-Score cannot compute properly. Enter prior-year financials.` });
+  if (s.b_cfo === 0) findings.push({ sev:'info', cat:'Beneish', msg:`Current CFO = 0 - using proxy (NI+D&A-ΔNWC). Enter actual CFO for accurate M-Score.` });
+
+  // === 12. Interest vs Debt ===
+  if (s.debt > 0 && s.interest === 0) findings.push({ sev:'yellow', cat:'Leverage', msg:`Debt ${fmt(s.debt)} > 0 but Interest Expense = 0. Implied cost of debt 0%. Verify interest capture.` });
+  if (s.debt === 0 && s.interest > 0) findings.push({ sev:'yellow', cat:'Leverage', msg:`Interest Expense ${fmt(s.interest)} > 0 but Total Debt = 0. Verify debt input completeness.` });
+
+  // === 13. Historical cross-check ===
+  const hist = parseHistoricalCSV(el('in_historical').value || '');
+  if (hist.length >= 2) {
+    const lastHist = hist[hist.length-1];
+    if (lastHist.revenue > 0 && s.revenue > 0) {
+      const histGrowth = Math.pow(s.revenue / lastHist.revenue, 1) - 1;
+      if (histGrowth > 0.50) findings.push({ sev:'yellow', cat:'Consistency', msg:`Current Revenue ${fmt(s.revenue)} vs latest historical ${fmt(lastHist.revenue)} - jump of ${(histGrowth*100).toFixed(0)}%. Verify no double-counting or unit mismatch.` });
+      if (histGrowth < -0.50) findings.push({ sev:'yellow', cat:'Consistency', msg:`Current Revenue dropped >50% from latest historical. Verify restructuring or whether historical reflects different scope.` });
+    }
+  }
+
+  // === Summary Score ===
+  const redCount = findings.filter(f => f.sev === 'red').length;
+  const yellowCount = findings.filter(f => f.sev === 'yellow').length;
+  const infoCount = findings.filter(f => f.sev === 'info').length;
+  const totalIssues = redCount * 3 + yellowCount + infoCount * 0.5;
+  const auditScore = Math.max(0, Math.min(100, 100 - totalIssues * 5));
+
+  let scoreColor, scoreLabel;
+  if (auditScore >= 85) { scoreColor = 'var(--green)'; scoreLabel = 'CLEAN'; }
+  else if (auditScore >= 65) { scoreColor = 'var(--amber)'; scoreLabel = 'REVIEW'; }
+  else { scoreColor = 'var(--red)'; scoreLabel = 'MAJOR ISSUES'; }
+
+  el('auditKPI').innerHTML = `
+    <div class="kpi-card"><div class="kpi-label">Audit Score</div><div class="kpi-val" style="color:${scoreColor}">${auditScore.toFixed(0)}/100</div></div>
+    <div class="kpi-card"><div class="kpi-label">Status</div><div class="kpi-val" style="color:${scoreColor}">${scoreLabel}</div></div>
+    <div class="kpi-card"><div class="kpi-label">Red Flags</div><div class="kpi-val ${redCount>0?'val-neg':'val-pos'}">${redCount}</div></div>
+    <div class="kpi-card"><div class="kpi-label">Yellow Warnings</div><div class="kpi-val ${yellowCount>0?'val-warn':'val-pos'}">${yellowCount}</div></div>`;
+
+  if (findings.length === 0) {
+    el('auditList').innerHTML = '<div class="audit-item"><span class="audit-badge green">PASS</span><span>No issues detected. All assumptions within institutional sanity ranges.</span></div>';
+  } else {
+    const order = { red: 0, yellow: 1, info: 2 };
+    const sorted = findings.sort((a,b) => order[a.sev] - order[b.sev]);
+    el('auditList').innerHTML = sorted.map(f => 
+      `<div class="audit-item"><span class="audit-badge ${f.sev}">${f.sev==='red'?'CRITICAL':f.sev==='yellow'?'WARNING':'INFO'}</span><div><b style="font-size:10px; color:var(--text-muted);">[${f.cat}]</b> ${f.msg}</div></div>`
+    ).join('');
+  }
+
+  // Assumption summary table
+  el('tbl-audit-assumptions').innerHTML = `
+    <tr><th>Assumption</th><th>Current Value</th><th>Typical Range</th><th>Status</th></tr>
+    <tr><td>WACC</td><td class="num">${pct(wacc)}</td><td class="num">7-15%</td><td class="${wacc<0.07?'val-warn':wacc>0.15?'val-warn':'val-pos'}">${wacc>=0.07&&wacc<=0.15?'NORMAL':'REVIEW'}</td></tr>
+    <tr><td>Terminal Growth</td><td class="num">${pct(tg)}</td><td class="num">1-4%</td><td class="${tg<=0.04&&tg>=0.01?'val-pos':'val-warn'}">${tg<=0.04&&tg>=0.01?'NORMAL':'REVIEW'}</td></tr>
+    <tr><td>Beta</td><td class="num">${beta.toFixed(2)}</td><td class="num">0.5-2.0</td><td class="${beta>=0.5&&beta<=2?'val-pos':'val-warn'}">${beta>=0.5&&beta<=2?'NORMAL':'REVIEW'}</td></tr>
+    <tr><td>Y1 Revenue Growth</td><td class="num">${pct(g1)}</td><td class="num">-5% to 25%</td><td class="${g1>=-0.05&&g1<=0.25?'val-pos':'val-warn'}">${g1>=-0.05&&g1<=0.25?'NORMAL':'AGGRESSIVE'}</td></tr>
+    <tr><td>5Y Average Growth</td><td class="num">${pct(avgG)}</td><td class="num">0-15%</td><td class="${avgG<=0.15?'val-pos':'val-warn'}">${avgG<=0.15?'NORMAL':'HIGH'}</td></tr>
+    <tr><td>Current Ratio</td><td class="num">${x(r.cr)}</td><td class="num">1.0-3.0x</td><td class="${r.cr>=1?'val-pos':'val-warn'}">${r.cr>=1?'ADEQUATE':'TIGHT'}</td></tr>
+    <tr><td>Debt / Equity</td><td class="num">${x(r.de)}</td><td class="num">0-2.0x</td><td class="${r.de<=2?'val-pos':'val-warn'}">${r.de<=2?'MANAGEABLE':'HIGH'}</td></tr>
+    <tr><td>Interest Coverage</td><td class="num">${r.ic===Infinity?'∞':x(r.ic)}</td><td class="num">> 3.0x</td><td class="${r.ic>3?'val-pos':'val-warn'}">${r.ic>3?'SAFE':'TIGHT'}</td></tr>
+    <tr><td>Net Debt / EBITDA</td><td class="num">${x(r.ndEbitda)}</td><td class="num">< 3.0x</td><td class="${r.ndEbitda<3?'val-pos':'val-warn'}">${r.ndEbitda<3?'COMFORTABLE':'ELEVATED'}</td></tr>
+    <tr><td>DCF Terminal Value % of EV</td><td class="num">${dcf?(dcf.pvTV/dcf.ev*100).toFixed(1)+'%':'N/A'}</td><td class="num">60-80%</td><td class="${dcf&&dcf.pvTV/dcf.ev<0.80?'val-pos':'val-warn'}">${dcf&&dcf.pvTV/dcf.ev<0.80?'NORMAL':'DOMINANT'}</td></tr>
+    ${state.isPrivate ? `<tr><td>Illiquidity Discount</td><td class="num">${state.illiq}%</td><td class="num">20-30%</td><td class="${state.illiq>=15&&state.illiq<=35?'val-pos':'val-warn'}">${state.illiq>=15&&state.illiq<=35?'NORMAL':'REVIEW'}</td></tr>` : ''}
+  `;
+
+  // Summary narrative
+  let txt = '';
+  if (redCount === 0 && yellowCount === 0) {
+    txt = `<p><b>Model Audit — CLEAN.</b> All ${findings.length} checks passed. The model assumptions and outputs are within institutional sanity ranges. Ready for review by supervisor. Model is suitable for publishing/investment committee review.</p>`;
+  } else {
+    txt = `<p><b>Model Audit — ${scoreLabel} (Score: ${auditScore.toFixed(0)}/100).</b> The audit identified <b>${redCount} critical</b>, <b>${yellowCount} warning</b>, and <b>${infoCount} informational</b> findings. `;
+    if (redCount > 0) txt += `<b style="color:var(--red)">Critical issues must be resolved before the model can be relied on.</b> These represent mathematically invalid assumptions or data inconsistencies that could mislead decision-making. `;
+    if (yellowCount > 0) txt += `Warnings are aggressive assumptions that require explicit justification. Each should have a documented rationale in the analyst note. `;
+    if (infoCount > 0) txt += `Informational items are simplifications (like missing prior-year data) that reduce model precision but are acceptable if disclosed. `;
+    txt += `</p><p><b>Supervisor Checklist.</b> Before submission: `;
+    const checklist = [];
+    if (redCount > 0) checklist.push('Fix all critical red flags (mathematical inconsistencies)');
+    if (yellowCount > 0) checklist.push('Justify each yellow warning in analyst commentary');
+    if (!s.priorwc) checklist.push('Enter Prior NWC for accurate CFO proxy');
+    if (s.b_cfo === 0) checklist.push('Enter actual CFO for Beneish M-Score');
+    if (state.dispersion > 0.4) checklist.push('Reconcile high valuation method dispersion');
+    if (checklist.length === 0) checklist.push('Model is production-ready');
+    txt += checklist.map(c => '• ' + c).join(' ') + '.';
+    txt += `</p><p><b>Methodology Note.</b> This audit uses a rules-based approach with thresholds calibrated from institutional equity research standards. It is intended as a first-pass screening tool - not a substitute for analyst judgment. Findings should be addressed in the analyst note accompanying this model. Some findings may be legitimately justified given specific company circumstances (e.g., aggressive growth assumption justified by new product launch); those justifications should be documented.</p>`;
+  }
+  el('ai-audit').innerHTML = txt;
+}
+
+function drawRadar() {
+  if (!window.Chart) { showNoChart(el('radarChart')); return; }
+  const s = state;
+  const r = calc();
+  const gAvg = [1,2,3,4,5].map(i => (parseFloat(el('d_g'+i).value)||0)/100).reduce((a,b)=>a+b,0)/5;
+  const scores = [
+    Math.min(100, Math.max(0, (r.roe / 0.25) * 100)),
+    Math.min(100, Math.max(0, (r.nm / 0.20) * 100)),
+    Math.min(100, Math.max(0, (r.cr / 2.5) * 100)),
+    Math.min(100, Math.max(0, 100 - (r.de / 3) * 100)),
+    Math.min(100, Math.max(0, (r.at / 2) * 100)),
+    Math.min(100, Math.max(0, (gAvg / 0.20) * 100))
+  ];
+  const ctx = el('radarChart').getContext('2d');
+  if (charts.radar) charts.radar.destroy();
+  charts.radar = mkChart(ctx, {
+    type:'radar',
+    data:{ labels:['Return (ROE)','Margin (NM)','Liquidity (CR)','Solvency','Efficiency (AT)','Growth (DCF)'], datasets:[{ data:scores, backgroundColor:'rgba(0,45,114,0.2)', borderColor:'#002d72', pointBackgroundColor:'#002d72' }] },
+    options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}}, scales:{r:{min:0,max:100,ticks:{display:false},pointLabels:{font:{size:9}}}} }
+  });
+}
+
+function calc() {
+  return buildMetrics(state);
+}
+
+function runFinModel() {
+  if (!el('fm_ebitdaMargin')) return;
+  const s = state;
+  const g = [1,2,3,4,5].map(i => (parseFloat(el('d_g'+i).value)||0)/100);
+  const ebitdaMargin = (parseFloat(el('fm_ebitdaMargin').value)||0)/100;
+  const daPct = (parseFloat(el('fm_da').value)||0)/100;
+  const capexPct = (parseFloat(el('fm_capex').value)||0)/100;
+  const nwcPct = (parseFloat(el('fm_nwc').value)||0)/100;
+  const taxRate = s.tax/100;
+  let rev = s.revenue, prevNwc = s.revenue * nwcPct;
+  const years = ['Base','Y1','Y2','Y3','Y4','Y5'];
+  const is = { rev:[s.revenue], ebitda:[s.revenue-s.cogs-s.opex], da:[s.da], ebit:[s.revenue-s.cogs-s.opex-s.da], int:[s.interest], ebt:[s.revenue-s.cogs-s.opex-s.da-s.interest], tax:[(s.revenue-s.cogs-s.opex-s.da-s.interest)>0?(s.revenue-s.cogs-s.opex-s.da-s.interest)*taxRate:0], net:[(s.revenue-s.cogs-s.opex-s.da-s.interest)*(1-taxRate)] };
+  const fcff = { nopat:[is.ebit[0]>0?is.ebit[0]*(1-taxRate):is.ebit[0]], da:[s.da], capex:[s.revenue*capexPct], nwc:[0], total:[] };
+  fcff.total.push(fcff.nopat[0] + fcff.da[0] - fcff.capex[0]);
+  for (let i=0; i<5; i++) {
+    rev *= (1 + g[i]);
+    const ebitda = rev*ebitdaMargin, da = rev*daPct, ebit = ebitda - da;
+    const ebt = ebit - s.interest, tax = ebt>0?ebt*taxRate:0, net = ebt - tax;
+    is.rev.push(rev); is.ebitda.push(ebitda); is.da.push(da); is.ebit.push(ebit); is.int.push(s.interest); is.ebt.push(ebt); is.tax.push(tax); is.net.push(net);
+    const nopat = ebit>0?ebit*(1-taxRate):ebit;
+    const capex = rev*capexPct, nwc = rev*nwcPct, deltaNwc = nwc - prevNwc;
+    const fcf = nopat + da - capex - deltaNwc;
+    fcff.nopat.push(nopat); fcff.da.push(da); fcff.capex.push(capex); fcff.nwc.push(deltaNwc); fcff.total.push(fcf);
+    prevNwc = nwc;
+  }
+}
+
+function calcDCF() {
+  if(!el('d_g1')) return null;
+  const s = state;
+  const g = [1,2,3,4,5].map(i => (parseFloat(el('d_g'+i).value)||0)/100);
+  const wacc = (parseFloat(el('d_wacc').value)||0)/100;
+  const tg = (parseFloat(el('d_tg').value)||0)/100;
+  if (wacc <= tg) {
+    el('dcfKPI').innerHTML = `<div class="kpi-card" style="grid-column:1/-1;color:var(--red);font-weight:bold;">Error: WACC must exceed Terminal Growth.</div>`;
+    el('tbl-dcf').innerHTML = ''; el('tbl-sens').innerHTML = '';
+    if(charts.dcf) charts.dcf.destroy();
+    return null;
+  }
+  const ebitMargin = s.revenue > 0 ? (s.revenue-s.cogs-s.opex-s.da)/s.revenue : 0;
+  const taxRate = s.tax/100, daR = s.revenue>0?s.da/s.revenue:0, capexR = 0.06, wcR = 0.02;
+  let rev = s.revenue; const revs=[], fcffs=[], pvs=[];
+  for (let i=0; i<5; i++) {
+    rev *= (1+g[i]); revs.push(rev);
+    const ebit = rev*ebitMargin, nopat = ebit*(1-taxRate);
+    const fcff = nopat + rev*daR - rev*capexR - rev*wcR;
+    fcffs.push(fcff); pvs.push(fcff/Math.pow(1+wacc,i+1));
+  }
+  const tv = fcffs[4]*(1+tg)/(wacc-tg);
+  const pvTV = tv/Math.pow(1+wacc,5);
+  const pvFCFF = pvs.reduce((a,b)=>a+b,0);
+  const ev = pvFCFF + pvTV;
+  const eq = ev - (s.debt - s.cash);
+  let adjustedEq = eq, vps = 0, upside = 0;
+  if (state.isPrivate) { adjustedEq = eq * (1 - (parseFloat(el('in_illiq').value)||0)/100); }
+  else { vps = s.shares > 0 ? eq/s.shares : 0; upside = s.price > 0 ? (vps-s.price)/s.price : 0; }
+
+  let kpiHTML = `<div class="kpi-card"><div class="kpi-label">Enterprise Value</div><div class="kpi-val">${fmt(ev)}</div></div>
+    <div class="kpi-card"><div class="kpi-label">Equity Value</div><div class="kpi-val">${fmt(eq)}</div></div>`;
+  if (state.isPrivate) {
+    kpiHTML += `<div class="kpi-card"><div class="kpi-label">Adjusted Private Equity</div><div class="kpi-val val-pos">${fmt(adjustedEq)}</div></div>
+      <div class="kpi-card"><div class="kpi-label">Illiquidity Discount</div><div class="kpi-val val-neg">−${s.illiq}%</div></div>`;
+  } else {
+    kpiHTML += `<div class="kpi-card"><div class="kpi-label">Intrinsic Value / Share</div><div class="kpi-val val-pos">${vps.toFixed(2)}</div></div>
+      <div class="kpi-card"><div class="kpi-label">Upside / Downside</div><div class="kpi-val ${upside>=0?'val-pos':'val-neg'}">${(upside*100).toFixed(1)}%</div></div>`;
+  }
+  el('dcfKPI').innerHTML = kpiHTML;
+
+  function runScenario(mult, marginAdjPP, waccAdjPP) {
+    const m = ebitMargin + marginAdjPP/100; const w = wacc + waccAdjPP/100;
+    if (w <= tg) return 0;
+    let rv = s.revenue, pvs2 = 0, lastF = 0;
+    for(let i=0; i<5; i++) {
+      rv *= (1 + g[i]*mult);
+      const ebit = rv*Math.max(0.01,m), nopat = ebit*(1-taxRate);
+      const fcff = nopat + rv*daR - rv*capexR - rv*wcR;
+      pvs2 += fcff/Math.pow(1+w,i+1); lastF = fcff;
+    }
+    const tv2 = lastF*(1+tg)/(w-tg);
+    const ev2 = pvs2 + tv2/Math.pow(1+w,5);
+    const eq2 = ev2 - (s.debt - s.cash);
+    return state.isPrivate ? eq2 : (s.shares>0 ? eq2/s.shares : 0);
+  }
+  const bg = state.scen_bull_g || 1.3, bm = state.scen_bull_m || 3, bw = state.scen_bull_w || -1;
+  const sg = state.scen_bear_g || 0.7, sm = state.scen_bear_m || -3, sw = state.scen_bear_w || 1;
+  const bull = runScenario(bg, bm, bw);
+  const base = state.isPrivate ? eq : vps;
+  const bear = runScenario(sg, sm, sw);
+  const weighted = bull*0.25 + base*0.50 + bear*0.25;
+  el('tbl-scenario').innerHTML = `
+    <tr><th>Scenario</th><th>Probability</th><th>${state.isPrivate?'Equity Value':'Value/Share'}</th><th>vs Base</th></tr>
+    <tr><td>Bull (${bg}× growth, ${bm>=0?'+':''}${bm}pp margin, ${bw>=0?'+':''}${bw}pp WACC)</td><td class="num">25%</td><td class="num val-pos">${state.isPrivate?fmt(bull):bull.toFixed(2)}</td><td class="num">${state.isPrivate?fmt(bull-base):((bull/base-1)*100).toFixed(1)}%</td></tr>
+    <tr style="background:var(--surface)"><td><b>Base Case</b></td><td class="num">50%</td><td class="num">${state.isPrivate?fmt(base):base.toFixed(2)}</td><td class="num">—</td></tr>
+    <tr><td>Bear (${sg}× growth, ${sm>=0?'+':''}${sm}pp margin, ${sw>=0?'+':''}${sw}pp WACC)</td><td class="num">25%</td><td class="num val-neg">${state.isPrivate?fmt(bear):bear.toFixed(2)}</td><td class="num">${state.isPrivate?fmt(bear-base):((bear/base-1)*100).toFixed(1)}%</td></tr>
+    <tr style="font-weight:bold; background:var(--primary-light); color:var(--primary)"><td>Probability-Weighted Expected Value</td><td class="num">100%</td><td class="num">${state.isPrivate?fmt(weighted):weighted.toFixed(2)}</td><td class="num">—</td></tr>`;
+
+  if (!state.isPrivate && s.price > 0 && s.shares > 0) {
+    let lo = -0.5, hi = 1.0, iter = 0;
+    const targetVPS = s.price;
+    while (iter < 30 && hi - lo > 0.0001) {
+      const mid = (lo + hi) / 2;
+      let rv = s.revenue, pvs2 = 0, lastF = 0;
+      for(let i=0; i<5; i++) {
+        rv *= (1 + mid);
+        const ebit = rv*ebitMargin, nopat = ebit*(1-taxRate);
+        const fcff = nopat + rv*daR - rv*capexR - rv*wcR;
+        pvs2 += fcff/Math.pow(1+wacc,i+1); lastF = fcff;
+      }
+      const tv2 = lastF*(1+tg)/(wacc-tg);
+      const ev2 = pvs2 + tv2/Math.pow(1+wacc,5);
+      const vps2 = (ev2 - (s.debt - s.cash))/s.shares;
+      if (vps2 > targetVPS) hi = mid; else lo = mid;
+      iter++;
+    }
+    const impliedG = (lo + hi) / 2;
+    const baseG = g.reduce((a,b)=>a+b,0)/5;
+    state.impliedGrowth = impliedG; state.baseGrowth = baseG;
+    el('reverseDcfCard').classList.remove('hidden');
+    el('tbl-reverse').innerHTML = `
+      <tr><th>Metric</th><th>Value</th></tr>
+      <tr><td>Current Market Price</td><td class="num">${s.price.toFixed(2)}</td></tr>
+      <tr><td>Base Case DCF Value/Share</td><td class="num">${vps.toFixed(2)}</td></tr>
+      <tr style="background:var(--surface)"><td><b>Implied Revenue CAGR (priced-in)</b></td><td class="num val-warn">${(impliedG*100).toFixed(2)}%</td></tr>
+      <tr><td>Base Case Growth Assumption</td><td class="num">${(baseG*100).toFixed(2)}%</td></tr>
+      <tr style="font-weight:bold; background:var(--primary-light); color:var(--primary)"><td>Gap (Implied vs Base)</td><td class="num">${((impliedG-baseG)*100).toFixed(2)} pp</td></tr>`;
+  } else { el('reverseDcfCard').classList.add('hidden'); state.impliedGrowth = null; }
+
+  let html = `<tr><th>Year</th><th>Growth</th><th>Revenue</th><th>FCFF</th><th>PV FCFF</th></tr>`;
+  for (let i=0; i<5; i++) html += `<tr><td>Y${i+1}</td><td class="num">${pct(g[i])}</td><td class="num">${fmt(revs[i])}</td><td class="num">${fmt(fcffs[i])}</td><td class="num">${fmt(pvs[i])}</td></tr>`;
+  html += `<tr style="font-weight:bold; background:var(--surface)"><td colspan="4">Terminal Value (PV)</td><td class="num">${fmt(pvTV)}</td></tr>`;
+  el('tbl-dcf').innerHTML = html;
+
+  const waccs=[wacc-0.02,wacc-0.01,wacc,wacc+0.01,wacc+0.02];
+  const tgs=[tg-0.01,tg,tg+0.01];
+  let sh='<tr><th>WACC / g</th>'; tgs.forEach(x=>sh+=`<th>${pct(x)}</th>`); sh+='</tr>';
+  const allVals=[]; const mat=[];
+  waccs.forEach(w=>{ const row=[]; tgs.forEach(x=>{ if(w<=x){row.push(null);return;} const tv=fcffs[4]*(1+x)/(w-x); const pvTV=tv/Math.pow(1+w,5); const pvF=fcffs.reduce((a,f,i)=>a+f/Math.pow(1+w,i+1),0); const v=((pvF+pvTV)-(s.debt-s.cash))/(state.isPrivate?1:s.shares); row.push(v); allVals.push(v); }); mat.push(row); });
+  const minV=Math.min(...allVals), maxV=Math.max(...allVals);
+  waccs.forEach((w,i)=>{ sh+=`<tr><th>${pct(w)}</th>`; mat[i].forEach(v=>{ if(v===null){sh+='<td>-</td>';return;} const norm=(v-minV)/(maxV-minV||1); const r=Math.round(239-(239-16)*norm), g2=Math.round(68+(185-68)*norm), b=Math.round(68+(129-68)*norm); sh+=`<td style="background:rgba(${r},${g2},${b},0.2); font-family:var(--font-mono)">${state.isPrivate ? fmt(v) : v.toFixed(2)}</td>`; }); sh+='</tr>'; });
+  el('tbl-sens').innerHTML = sh;
+
+  if(window.Chart){
+    const ctx = el('dcfChart').getContext('2d');
+    if(charts.dcf) charts.dcf.destroy();
+    charts.dcf = mkChart(ctx, { type:'bar', data:{ labels:['Y1','Y2','Y3','Y4','Y5','TV'], datasets:[{label:'FCFF',data:[...fcffs,null],backgroundColor:'#002d72'},{label:'PV',data:[...pvs,pvTV],backgroundColor:'#047857'}] }, options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom'}},scales:{y:{beginAtZero:true}}} });
+  }
+  return { wacc, ev, eq, adjustedEq, vps, upside, bull, base, bear, weighted, tg, pvTV };
+}
+
+function generateAllAI(r) {
+  const ind = getInd();
+  const name = cname();
+  const rawName = el('companyName').value || 'The Company';
+  const wacc = calcWACC();
+  const dcfData = calcDCF();
+  const a = calcAltman(r), p = calcQualityChecklist(r), d = calcDuPont(r), oh = calcOhlson(r);
+  const f = calcForensic(r);
+  const investedCapital = Math.max(1, state.ta - state.cl);
+  const economicProfit = (r.roic - wacc) * investedCapital;
+  const opexRatio = state.revenue > 0 ? state.opex / state.revenue : 0;
+
+  const buySignals = [r.roic>wacc, r.de<ind.de[0], r.cr>1.5, (!state.isPrivate && r.fcfYield>0.05), dcfData&&((state.isPrivate && dcfData.adjustedEq>state.eq) || (!state.isPrivate && dcfData.upside>0.15)), r.roe>ind.roe[0], r.gm>ind.gm[0], r.ccc<30].filter(Boolean).length;
+  const sellSignals = [r.roic<wacc, r.de>ind.de[1], r.cr<1, r.ic<1.5, dcfData&&((state.isPrivate && dcfData.adjustedEq<state.eq*0.8) || (!state.isPrivate && dcfData.upside<-0.25)), r.gm<ind.gm[1], r.ccc>90, oh.prob>0.30].filter(Boolean).length;
+  let rating, rColor, conviction;
+  if (buySignals >= 5 && sellSignals <= 1) { rating='BUY'; rColor='rating-green'; conviction='High'; }
+  else if (buySignals >= 4 && sellSignals <= 2) { rating='ACCUMULATE'; rColor='rating-green'; conviction='Medium-High'; }
+  else if (sellSignals >= 4) { rating='SELL / AVOID'; rColor='rating-red'; conviction='High'; }
+  else if (sellSignals >= 3) { rating='REDUCE'; rColor='rating-red'; conviction='Medium'; }
+  else { rating='HOLD'; rColor='rating-amber'; conviction='Medium'; }
+
+  const entityDesc = state.isPrivate
+    ? `private entity (non-listed; book equity proxy + intrinsic M&A value)`
+    : `listed public company (market cap + share price based)`;
+
+  let ov = `<p><span class="inline-rating ${rColor}">${rating} · ${conviction} Conviction</span><b>Business Quality & Sector Context.</b> ${name} operates as a <b>${entityDesc}</b> in the <b>${ind.name}</b> sector. Revenue is <b>${fmt(state.revenue)}</b>, EBITDA <b>${fmt(r.ebitda)}</b> (${pct(r.ebitda/state.revenue)} margin), Net Income <b>${fmt(r.net)}</b> (${pct(r.nm)} margin). Gross Margin <b>${pct(r.gm)}</b> ${r.gm >= ind.gm[0] ? `exceeds the sector benchmark of ${pct(ind.gm[0])}, signaling strong pricing power.` : r.gm >= ind.gm[1] ? `is within sector norms.` : `trails the sector benchmark (${pct(ind.gm[0])}), indicating input-cost pressure.`}</p>`;
+
+  ov += `<p><b>Financial Architecture.</b> Total Assets <b>${fmt(state.ta)}</b> funded by Equity <b>${fmt(state.eq)}</b> and Debt <b>${fmt(state.debt)}</b> → DER <b>${x(r.de)}</b> vs sector ${x(ind.de[0])}–${x(ind.de[1])}. Interest Coverage <b>${r.ic===Infinity?'∞':x(r.ic)}</b>; Current Ratio <b>${x(r.cr)}</b>. `;
+  if (state.isPrivate) ov += `Private mode: book equity proxy <b>${fmt(state.eq)}</b>, Enterprise Value <b>${fmt(r.ev)}</b>. `;
+  else ov += `Market Cap <b>${fmt(r.marketCap)}</b> (${state.price} × ${fmt(state.shares)} shares); Enterprise Value <b>${fmt(r.ev)}</b>. `;
+  ov += `</p>`;
+
+  ov += `<p><b>Economic Value Creation.</b> ROIC <b>${pct(r.roic)}</b> vs WACC <b>${pct(wacc)}</b> → spread <b>${((r.roic - wacc)*100).toFixed(2)} pp</b>. ${r.roic > wacc ? `Value-creating: ~${fmt(economicProfit)} economic profit on ${fmt(investedCapital)} invested capital.` : `Value-destructive: ~${fmt(Math.abs(economicProfit))} economic loss.`}</p>`;
+
+  if (dcfData) {
+    ov += `<p><b>Valuation & Conclusion.</b> DCF Enterprise Value <b>${fmt(dcfData.ev)}</b>, Equity Value <b>${fmt(dcfData.eq)}</b>. `;
+    if (state.isPrivate) ov += `Private mode: applying ${state.illiq}% illiquidity discount yields adjusted equity <b>${fmt(dcfData.adjustedEq)}</b> (vs Book Equity ${fmt(state.eq)}). Weighted expected <b>${fmt(dcfData.weighted)}</b>. `;
+    else ov += `Intrinsic value/share <b>${dcfData.vps.toFixed(2)}</b> vs market <b>${state.price.toFixed(2)}</b> (${dcfData.upside>=0?'upside':'downside'} <b>${Math.abs(dcfData.upside*100).toFixed(1)}%</b>). Weighted expected <b>${dcfData.weighted.toFixed(2)}</b>. `;
+    ov += `Ohlson default prob <b>${(oh.prob*100).toFixed(1)}%</b>; Quality Checklist <b>${p.score}/9</b>.`;
+    if (state.weightedTarget) ov += ` Consolidated weighted target ${state.isPrivate ? fmt(state.weightedTarget) : fmtD(state.weightedTarget)} (Confidence: ${state.confidence}).`;
+    ov += `</p>`;
+  }
+  el('aiText').innerHTML = ov;
+
+  let quant = `<p><b>Altman ${state.isPrivate?"Z'":"Z"}-Score: ${a.z.toFixed(2)} (${a.interp})</b> — ${a.status==='good'?'low distress risk':a.status==='bad'?'elevated distress risk':'moderate distress risk'}. ${a.reExplicit ? 'RE explicit' : '<i>RE proxied 50% Equity.</i>'} Ohlson O-Score default probability <b>${(oh.prob*100).toFixed(1)}%</b> (O = ${oh.O.toFixed(2)}).</p>`;
+  quant += `<p><b>Forensic & Earnings Quality.</b> Sloan Accrual Ratio <b>${pct(f.accrualRatio)}</b>; Quality of Earnings <b>${f.qoe>0?f.qoe.toFixed(2)+'x':'—'}</b>. ${f.accrualRatio<=0.02 && f.qoe>=1 ? 'Cash conversion is clean.' : f.accrualRatio>0.08 ? '<b>Warning: elevated accruals.</b>' : 'Earnings quality adequate.'} ${f.hasPrior ? `CFO proxy uses ΔNWC.` : '<i>CFO proxy simplified.</i>'}</p>`;
+  quant += `<p><b>Fundamental Quality Checklist: ${p.score}/9</b>. ${p.score>=7?'High quality.':p.score>=4?'Moderate.':'Low quality — value-trap risk.'}</p>`;
+  quant += `<p><b>DuPont ROE.</b> ROE ${(d.roeCalc*100).toFixed(2)}% = Tax ${d.taxBurden.toFixed(2)} × Interest ${d.intBurden.toFixed(2)} × OpMargin ${(d.opMargin*100).toFixed(2)}% × AT ${d.assetTurn.toFixed(2)}x × EM ${d.eqMult.toFixed(2)}x. ${d.eqMult>2.5 ? 'ROE leverage-inflated.' : 'ROE driven operationally.'}</p>`;
+  quant += `<p><b>Magic Formula.</b> Earnings Yield <b>${pct(f.earningsYield)}</b>; Return on Capital <b>${pct(f.returnOnCap)}</b>. ${f.earningsYield>0.08 && f.returnOnCap>0.15 ? 'Both legs attractive.' : 'Moderate quality/value.'}</p>`;
+  el('ai-quant').innerHTML = quant;
+
+  const medEV = state.medEV;
+  let comps = `<p><b>Relative Valuation vs Peers.</b> ${name} EV/EBITDA <b>${x(r.evEbitda)}</b> vs peer median <b>${medEV?x(medEV):'—'}</b>. `;
+  if (medEV && r.ebitda > 0) {
+    const impliedEV = medEV * r.ebitda;
+    const impliedEq = impliedEV - (state.debt - state.cash);
+    if (state.isPrivate) {
+      const adj = impliedEq * (1 - state.illiq/100);
+      comps += `Implied EV <b>${fmt(impliedEV)}</b>, after ${state.illiq}% illiquidity discount <b>${fmt(adj)}</b>.`;
+    } else {
+      const vps = state.shares>0 ? impliedEq/state.shares : 0;
+      comps += `Implied <b>${vps.toFixed(2)}</b>/share vs current ${state.price.toFixed(2)}.`;
+    }
+  }
+  comps += `</p>`;
+  el('ai-comps').innerHTML = comps;
+
+  el('ai-profitability').innerHTML = `<p>GM <b>${pct(r.gm)}</b> (sector ${pct(ind.gm[0])}), OM ${pct(r.om)}, NM ${pct(r.nm)}. ROE <b>${pct(r.roe)}</b>, ROIC <b>${pct(r.roic)}</b>. ${r.roe>=ind.roe[0]?'Exceeds benchmark.':'Lags benchmark.'} Opex ${pct(opexRatio)}; 100bp reduction → ${fmt(state.revenue*0.01)} pre-tax.</p>`;
+
+  el('ai-liquidity').innerHTML = `<p>CR <b>${x(r.cr)}</b>, QR <b>${x(r.qr)}</b>, Cash ${x(r.cashR)}, WC <b>${fmt(r.wc)}</b>. CCC <b>${r.ccc.toFixed(0)} days</b>. ${r.cr>=1.5?'Strong.':r.cr>=1?'Adequate.':'Elevated refinancing risk.'} 10-day CCC improvement → ${fmt(state.revenue/365*10)} cash.</p>`;
+
+  el('ai-leverage').innerHTML = `<p>DER <b>${x(r.de)}</b> vs sector ${x(ind.de[0])}–${x(ind.de[1])}; Net Debt/EBITDA ${x(r.ndEbitda)}; IC <b>${r.ic===Infinity?'∞':x(r.ic)}</b>. 100bp rate hike → ${fmt(state.debt*0.01)} interest. ${r.de>ind.de[1]?'Over-levered.':r.de<ind.de[0]?'Conservative.':'Appropriate.'}</p>`;
+
+  el('ai-efficiency').innerHTML = `<p>AT <b>${x(r.at)}</b> vs sector ${ind.at[0].toFixed(1)}x; IT ${x(r.it)}; DSO ${r.dso.toFixed(0)}d; CCC <b>${r.ccc.toFixed(0)}d</b>. ${r.ccc<30?'Efficient.':r.ccc>90?'Capital tied up.':'Standard.'}</p>`;
+
+  let val = `<p><b>Multi-Methodology Valuation.</b> `;
+  if (state.isPrivate) {
+    val += `Private entity: EV/EBITDA <b>${x(r.evEbitda)}</b>, EV/Sales <b>${x(r.evSales)}</b>. `;
+  } else {
+    val += `P/E <b>${r.pe>0?x(r.pe):'N/A'}</b> (sector ${ind.pe[0]}–${ind.pe[1]}x), P/BV <b>${r.pb>0?x(r.pb):'N/A'}</b>, EV/EBITDA <b>${x(r.evEbitda)}</b>, FCF Yield <b>${pct(r.fcfYield)}</b>. `;
+  }
+  val += `EV bridge: ${state.isPrivate?'Book Eq':'Market Cap'} (${fmt(state.isPrivate?state.eq:r.marketCap)}) + Debt (${fmt(state.debt)}) − Cash (${fmt(state.cash)}) = EV <b>${fmt(r.ev)}</b>. `;
+  if (state.weightedTarget) {
+    val += `<b>Consolidated weighted valuation: ${state.isPrivate ? fmt(state.weightedTarget) : fmtD(state.weightedTarget)}</b> (Confidence: ${state.confidence}, dispersion ${(state.dispersion*100).toFixed(1)}%). `;
+    if (state.dispersion < 0.20) val += `Methods agree closely — <b>high confidence</b> in the consolidated estimate. Cross-validation successful.`;
+    else if (state.dispersion < 0.40) val += `Methods show moderate dispersion — <b>medium confidence</b>. Review weakest assumptions before finalizing.`;
+    else val += `Wide method dispersion (${(state.dispersion*100).toFixed(0)}%) — <b>low confidence</b>. Methods disagree materially; diagnose source of divergence (DCF assumptions vs peer multiples vs precedent deals).`;
+  }
+  val += `</p>`;
+  el('ai-valuation').innerHTML = val;
+
+  if (dcfData) {
+    let dcf = `<p><b>DCF & WACC.</b> WACC <b>${pct(dcfData.wacc)}</b>, terminal <b>${pct(dcfData.tg)}</b>. TV PV ${((dcfData.pvTV/dcfData.ev)*100).toFixed(1)}% of EV. EV <b>${fmt(dcfData.ev)}</b>, Eq <b>${fmt(dcfData.eq)}</b>. `;
+    if (state.isPrivate) {
+      dcf += `Private: ${state.illiq}% illiquidity discount → adjusted <b>${fmt(dcfData.adjustedEq)}</b>. Range: Bear ${fmt(dcfData.bear)} → Bull ${fmt(dcfData.bull)}; weighted <b>${fmt(dcfData.weighted)}</b>.`;
+    } else {
+      dcf += `Intrinsic <b>${dcfData.vps.toFixed(2)}</b>/sh vs mkt ${state.price.toFixed(2)} (${dcfData.upside>=0?'upside':'downside'} ${Math.abs(dcfData.upside*100).toFixed(1)}%). Scenario weighted <b>${dcfData.weighted.toFixed(2)}</b>. `;
+      if (state.impliedGrowth !== null && state.impliedGrowth !== undefined) {
+        const gap = state.impliedGrowth - state.baseGrowth;
+        dcf += `Reverse DCF implied <b>${(state.impliedGrowth*100).toFixed(2)}%</b> vs base ${(state.baseGrowth*100).toFixed(2)}% (gap ${(gap*100).toFixed(2)}pp). ${gap>0.05?'Market pricing aggressive growth.':gap<-0.05?'Market pricing depressed growth.':'Fairly priced relative to growth.'} `;
+      }
+    }
+    dcf += `WACC CAPM: Rf + β×MRP + CRP.</p>`;
+    el('ai-dcf').innerHTML = dcf;
+  } else {
+    el('ai-dcf').innerHTML = `<p>Error: WACC must exceed Terminal Growth.</p>`;
+  }
+
+  if (el('ai-mc')) {
+    const seed = parseInt(el('mc_seed').value) || 42;
+    const currentVal = state.isPrivate ? state.eq : state.price;
+    el('ai-mc').innerHTML = `<p><b>Probabilistic Valuation.</b> 1,000 Monte Carlo paths sample growth, margin, WACC, terminal growth as normal distributions. Seed <b>${seed}</b> ensures deterministic reproducibility. ${state.isPrivate ? 'Output is total Equity Value; net of illiquidity discount for M&A.' : 'Output is intrinsic per-share value benchmarked against market.'}</p>
+    <p>P10–P90 brackets downside/upside. <b>Probability of ${state.isPrivate?'exceeding Book Equity':'upside'}</b> = fraction of reasonable paths where current ${state.isPrivate?'book value':'price'} (${fmt(currentVal)}) is below intrinsic value. Football field triangulates multiple methodologies: MC DCF range, Base DCF, Peer EV/EBITDA implied, ${state.isPrivate?'':'Peer P/E implied, DDM Gordon, '}Weighted Target, and Current ${state.isPrivate?'Book Equity':'Price'}.</p>`;
+  }
+}
+
+function exportToWord() {
+  try {
+    const header = "<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'><head><meta charset='utf-8'><title>Equity Research</title><style>body{font-family:Arial,sans-serif;font-size:10pt}table{width:100%;border-collapse:collapse;margin-bottom:15px}th,td{border:1px solid #000;padding:4px;text-align:right;font-size:9pt}th:first-child,td:first-child{text-align:left}th{background:#eee;font-weight:bold}.analyst-box{border:1px solid #000;border-left:4px solid #000;padding:10px;margin-bottom:15px}.analyst-title{font-weight:bold;margin-bottom:5px;text-transform:uppercase}.inline-rating{display:inline-block;padding:2px 6px;border:1px solid #000;font-weight:bold;margin-right:6px}.audit-item{padding:8px 12px;border-bottom:1px solid #ccc;font-size:10pt}.audit-badge{display:inline-block;padding:2px 6px;font-weight:bold;font-size:8pt;border:1px solid #000;margin-right:6px}</style></head><body>";
+    const footer = "</body></html>";
+    const content = el('report-container').cloneNode(true);
+    content.querySelectorAll('.input-panel, .btn-primary, .settings-dropdown, .settings-overlay, .tab').forEach(n => n.style.display = 'none');
+    content.querySelectorAll('.page').forEach(n => n.classList.add('active'));
+    // Replace live form controls with their current values (plain text) so the Word report is not empty
+    content.querySelectorAll('input, select, textarea').forEach(n => {
+      const orig = n.id ? el(n.id) : null;
+      let val = '';
+      if (orig) {
+        if (orig.tagName === 'SELECT') val = orig.options[orig.selectedIndex] ? orig.options[orig.selectedIndex].text : orig.value;
+        else if (orig.type === 'checkbox') val = orig.checked ? 'Yes' : 'No';
+        else val = orig.value;
+      } else { val = n.value || ''; }
+      const span = document.createElement('span');
+      span.textContent = val;
+      n.parentNode.replaceChild(span, n);
+    });
+    // Replace canvases with rendered chart images
+    const chartMap = { radarChart: charts.radar, histChart: charts.hist, mcChart: charts.mc, ffChart: charts.ff, dcfChart: charts.dcf };
+    content.querySelectorAll('canvas').forEach(c => {
+      let url = '';
+      try { if (c.id && chartMap[c.id] && chartMap[c.id].toBase64Image) url = chartMap[c.id].toBase64Image(); } catch (e) {}
+      if (url) {
+        const img = document.createElement('img');
+        img.src = url; img.style.maxWidth = '100%'; img.style.height = 'auto';
+        c.parentNode.replaceChild(img, c);
+      } else { c.parentNode.removeChild(c); }
+    });
+    const sourceHTML = header + content.innerHTML + footer;
+    const blob = new Blob(['\ufeff', sourceHTML], { type: 'application/msword' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = ((el('companyName').value || 'Company').replace(/[\\/:*?"<>|]+/g, '_')) + '_Equity_Research.doc';
+    document.body.appendChild(link); link.click(); document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  } catch (e) { alert("Gunakan Chrome untuk mengunduh, atau klik Print/PDF."); }
+}
+
+window.addEventListener('beforeprint', function() {
+  // make sure every chart exists in the DOM before printing to PDF
+  try { drawRadar(); drawHistChart(); calcDCF(); if (el('page-mc').classList.contains('active')) runMC(); } catch (e) {}
+});
+document.addEventListener('keydown', function(e) { if (e.key === 'Escape' && el('settingsDropdown').classList.contains('active')) toggleSettings(); });
+
+(function initApp() {
+  const restored = loadState();
+  if (!restored || !Array.isArray(state.peers) || state.peers.length !== 3) resetPeersToSector();
+  el('btn-public').classList.toggle('active', !state.isPrivate);
+  el('btn-private').classList.toggle('active', state.isPrivate);
+  el('market-data-section').classList.toggle('hidden', state.isPrivate);
+  el('private-data-section').classList.toggle('hidden', !state.isPrivate);
+  renderPeerInputs();
+  run();
+})();
+</script>
+</body>
+</html>
