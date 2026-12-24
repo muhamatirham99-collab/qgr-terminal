@@ -1,0 +1,14 @@
+# OS / editor noise
+.DS_Store
+Thumbs.db
+*.log
+
+# Local working files
+.venv/
+__pycache__/
+*.pyc
+node_modules/
+
+# Pre-hardening backup & internal notes stay local-only
+original-backup.html
+PERBAIKAN.md
